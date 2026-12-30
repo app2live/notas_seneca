@@ -4,7 +4,9 @@
 # Dependencies & build outputs
 node_modules/
 dist/
+release/
 coverage/
+*.zip
 
 # Playwright artifacts
 playwright-report/

@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "fixtures:generate": "tsx scripts/generateFixtures.ts"
+    "fixtures:generate": "tsx scripts/generateFixtures.ts",
+    "icons:generate": "tsx scripts/generateIcons.ts",
+    "package": "pnpm build && tsx scripts/packageExtension.ts"
   },
   "dependencies": {
     "xlsx": "^0.18.5"
