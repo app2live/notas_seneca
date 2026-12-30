@@ -1,0 +1,546 @@
+import { buildNameTokenKey, normalizeStudentName } from '../core/normalizer';
+import type { DomFieldInfo, DomStudentSlot } from '../core/types';
+
+export type SenecaViewMode = 'seneca-modal' | 'seneca-cuaderno' | 'seneca-table' | 'unsupported';
+
+export interface SenecaSelectors {
+  modalContainer: string;
+  modalStudentSelect: string;
+  modalGradeInputs: string;
+  modalSaveButton: string;
+  modalCloseButton: string;
+  cuadernoTable: string;
+  cuadernoOpenModalButton: string;
+  tableContainer: string;
+  tableRow: string;
+  tableStudentNameCell: string;
+}
+
+export const DEFAULT_SENECA_SELECTORS: SenecaSelectors = {
+  modalContainer: '.modal-content',
+  modalStudentSelect: 'select#selecbuscadoralumnado',
+  modalGradeInputs: 'input.notaCriterioModal',
+  modalSaveButton: '#btn-modal-guardar, .modal-footer button.btn:not(.btn-cancel)',
+  modalCloseButton: '#btn-modal-salir, .modal-footer button.btn-cancel, .modal-header button.close',
+  cuadernoTable: 'table.tabla-SNC, table#Gen_Id_000001',
+  cuadernoOpenModalButton: '.btn-open-modal, td.snc-col-3 button, td.snc-col-3 a',
+  tableContainer: 'table[data-seneca-table="calificaciones"]',
+  tableRow: 'tbody tr',
+  tableStudentNameCell: '.seneca-student-name, td.snc-col-0',
+};
+
+export interface DomScanResult {
+  mode: SenecaViewMode;
+  activeModalStudentId: string | null;
+  availableFields: string[];
+  slots: DomStudentSlot[];
+}
+
+export interface FillInstruction {
+  slotId: string;
+  status: 'green' | 'amber' | 'red';
+  approved: boolean;
+  values: Record<string, string>;
+}
+
+export interface FillReport {
+  mode: SenecaViewMode;
+  filledCount: number;
+  savedCount: number;
+  skippedCount: number;
+  details: Array<{
+    slotId: string;
+    action: 'filled' | 'filled-and-saved' | 'skipped' | 'marked-amber' | 'marked-red';
+    fieldsUpdated: string[];
+  }>;
+}
+
+function isElementVisible(el: Element | null): el is HTMLElement {
+  if (!el || !(el instanceof HTMLElement)) return false;
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null;
+}
+
+function formatForControl(control: HTMLInputElement | HTMLSelectElement, rawValue: string): string {
+  if (control instanceof HTMLInputElement && control.type === 'number') {
+    const numericVal = Number(rawValue.replace(',', '.'));
+    if (!Number.isFinite(numericVal)) return rawValue;
+    const min = control.min !== '' ? Number(control.min) : null;
+    const max = control.max !== '' ? Number(control.max) : null;
+    let clamped = numericVal;
+    if (min !== null && Number.isFinite(min) && clamped < min) {
+      clamped = min;
+    }
+    if (max !== null && Number.isFinite(max) && clamped > max) {
+      clamped = max;
+    }
+    return String(clamped);
+  }
+  return rawValue;
+}
+
+function setControlValueWithEvents(
+  control: HTMLInputElement | HTMLSelectElement,
+  rawValue: string,
+): boolean {
+  const formatted = formatForControl(control, rawValue);
+
+  if (control instanceof HTMLSelectElement) {
+    const hasOption = Array.from(control.options).some((opt) => opt.value === formatted);
+    if (!hasOption) return false;
+  }
+
+  control.focus();
+  control.value = formatted;
+  control.dispatchEvent(new Event('input', { bubbles: true }));
+  control.dispatchEvent(new Event('change', { bubbles: true }));
+  control.dispatchEvent(new Event('blur', { bubbles: true }));
+  return true;
+}
+
+function applyRowHighlight(row: HTMLElement, status: 'filled' | 'amber' | 'red' | 'skipped'): void {
+  const colors: Record<typeof status, { bg: string; border: string }> = {
+    filled: { bg: '#dcfce7', border: '#16a34a' },
+    amber: { bg: '#fef3c7', border: '#d97706' },
+    red: { bg: '#fee2e2', border: '#dc2626' },
+    skipped: { bg: '#f1f5f9', border: '#94a3b8' },
+  };
+  const palette = colors[status];
+  row.style.backgroundColor = palette.bg;
+  row.style.outline = `2px solid ${palette.border}`;
+  row.dataset.notasSenecaStatus = status;
+}
+
+function findModalSaveButton(
+  modal: Element,
+  selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
+): HTMLButtonElement | null {
+  const explicit = modal.querySelector<HTMLButtonElement>(selectors.modalSaveButton);
+  if (explicit) return explicit;
+  const buttons = Array.from(modal.querySelectorAll<HTMLButtonElement>('button'));
+  return (
+    buttons.find((b) => /guardar/i.test(b.textContent ?? '') && !b.classList.contains('btn-cancel')) ??
+    null
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function scanSenecaDom(
+  doc: Document = document,
+  selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
+): DomScanResult {
+  // 1. Open Cuaderno modal when visible
+  const modal = doc.querySelector(selectors.modalContainer);
+  const modalSelect = modal?.querySelector<HTMLSelectElement>(selectors.modalStudentSelect) ?? null;
+  const modalInputs = modal
+    ? Array.from(modal.querySelectorAll<HTMLInputElement>(selectors.modalGradeInputs))
+    : [];
+
+  if (isElementVisible(modal) && modalSelect && modalInputs.length > 0) {
+    const fieldsTemplate: Record<string, DomFieldInfo> = {
+      nota_actividad: {
+        controlType: 'input',
+        currentValue: modalInputs[0]?.value ?? '',
+      },
+    };
+
+    const slots: DomStudentSlot[] = [];
+    Array.from(modalSelect.options).forEach((opt, idx) => {
+      const displayName = opt.text.trim();
+      if (!displayName || opt.value === '' || opt.value === '-1') return;
+      slots.push({
+        slotId: opt.value || `modal-opt-${idx}`,
+        domRowIndex: idx,
+        displayName,
+        normalizedName: normalizeStudentName(displayName),
+        tokenKey: buildNameTokenKey(displayName),
+        fields: { ...fieldsTemplate },
+      });
+    });
+
+    return {
+      mode: 'seneca-modal',
+      activeModalStudentId: modalSelect.value || null,
+      availableFields: ['nota_actividad'],
+      slots,
+    };
+  }
+
+  // 2. Visible flat grading table with direct input/select controls
+  const directTables = Array.from(
+    doc.querySelectorAll<HTMLTableElement>(selectors.tableContainer),
+  ).filter((tbl) => isElementVisible(tbl));
+
+  for (const table of directTables) {
+    const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>(selectors.tableRow));
+    const availableFields = new Set<string>();
+    const slots: DomStudentSlot[] = [];
+
+    rows.forEach((row, idx) => {
+      const nameCell = row.querySelector(selectors.tableStudentNameCell);
+      const displayName = nameCell?.textContent?.trim() ?? '';
+      if (!displayName) return;
+
+      const controls = Array.from(
+        row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input:not([type="hidden"]), select'),
+      );
+      if (controls.length === 0) return;
+
+      const fields: Record<string, DomFieldInfo> = {};
+      controls.forEach((ctrl, ctrlIdx) => {
+        const fieldKey = ctrl.dataset.field || ctrl.name || ctrl.id || `field_${ctrlIdx}`;
+        availableFields.add(fieldKey);
+        fields[fieldKey] = {
+          controlType: ctrl instanceof HTMLSelectElement ? 'select' : 'input',
+          currentValue: ctrl.value,
+          options:
+            ctrl instanceof HTMLSelectElement
+              ? Array.from(ctrl.options).map((o) => o.value)
+              : undefined,
+        };
+      });
+
+      const slotId = row.dataset.studentId || `row-${idx}`;
+      row.dataset.notasSenecaSlotId = slotId;
+
+      slots.push({
+        slotId,
+        domRowIndex: idx,
+        displayName,
+        normalizedName: normalizeStudentName(displayName),
+        tokenKey: buildNameTokenKey(displayName),
+        fields,
+      });
+    });
+
+    if (slots.length > 0) {
+      return {
+        mode: 'seneca-table',
+        activeModalStudentId: null,
+        availableFields: [...availableFields],
+        slots,
+      };
+    }
+  }
+
+  // 3. Visible Cuaderno table (modal currently closed — rows open grading modal on click)
+  const cuadernoTables = Array.from(
+    doc.querySelectorAll<HTMLTableElement>(selectors.cuadernoTable),
+  ).filter((tbl) => isElementVisible(tbl));
+
+  for (const table of cuadernoTables) {
+    const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>(selectors.tableRow));
+    const slots: DomStudentSlot[] = [];
+
+    rows.forEach((row, idx) => {
+      const nameCell = row.querySelector(selectors.tableStudentNameCell);
+      const displayName = nameCell?.textContent?.trim() ?? '';
+      if (!displayName) return;
+
+      const slotId = row.dataset.studentId || `cuaderno-row-${idx}`;
+      row.dataset.notasSenecaSlotId = slotId;
+
+      slots.push({
+        slotId,
+        domRowIndex: idx,
+        displayName,
+        normalizedName: normalizeStudentName(displayName),
+        tokenKey: buildNameTokenKey(displayName),
+        fields: {
+          nota_actividad: {
+            controlType: 'input',
+            currentValue: '',
+          },
+        },
+      });
+    });
+
+    if (slots.length > 0) {
+      return {
+        mode: 'seneca-cuaderno',
+        activeModalStudentId: null,
+        availableFields: ['nota_actividad'],
+        slots,
+      };
+    }
+  }
+
+  return {
+    mode: 'unsupported',
+    activeModalStudentId: null,
+    availableFields: [],
+    slots: [],
+  };
+}
+
+export function ensureModalOpenForStudent(
+  slotId: string,
+  doc: Document = document,
+  selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
+): boolean {
+  const modal = doc.querySelector(selectors.modalContainer);
+  const modalSelect = modal?.querySelector<HTMLSelectElement>(selectors.modalStudentSelect) ?? null;
+
+  if (isElementVisible(modal) && modalSelect) {
+    if (modalSelect.value === slotId) return true;
+    return setControlValueWithEvents(modalSelect, slotId);
+  }
+
+  // Modal is closed: click the row's open-modal trigger in Cuaderno table
+  const escapedId = CSS.escape(slotId);
+  const row =
+    doc.querySelector<HTMLElement>(`tr[data-notas-seneca-slot-id="${escapedId}"]`) ??
+    Array.from(doc.querySelectorAll<HTMLElement>(`tr[data-student-id="${escapedId}"]`)).find((el) =>
+      isElementVisible(el),
+    ) ??
+    null;
+
+  const trigger =
+    row?.querySelector<HTMLElement>(selectors.cuadernoOpenModalButton) ??
+    doc.querySelector<HTMLElement>(selectors.cuadernoOpenModalButton);
+
+  if (!trigger) return false;
+  trigger.click();
+
+  const openedSelect = doc.querySelector<HTMLSelectElement>(selectors.modalStudentSelect);
+  if (!openedSelect) return false;
+  if (openedSelect.value !== slotId) {
+    return setControlValueWithEvents(openedSelect, slotId);
+  }
+  return true;
+}
+
+export function fillSingleModalStudent(
+  instruction: FillInstruction,
+  options: { autoSave: boolean } = { autoSave: false },
+  doc: Document = document,
+  selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
+): { filled: boolean; saved: boolean; fieldsUpdated: string[] } {
+  if (!instruction.approved) {
+    return { filled: false, saved: false, fieldsUpdated: [] };
+  }
+
+  const opened = ensureModalOpenForStudent(instruction.slotId, doc, selectors);
+  if (!opened) {
+    return { filled: false, saved: false, fieldsUpdated: [] };
+  }
+
+  const modal = doc.querySelector(selectors.modalContainer);
+  if (!modal) {
+    return { filled: false, saved: false, fieldsUpdated: [] };
+  }
+
+  const modalInputs = Array.from(modal.querySelectorAll<HTMLInputElement>(selectors.modalGradeInputs));
+  const valueToApply =
+    instruction.values['nota_actividad'] ?? Object.values(instruction.values)[0] ?? '';
+
+  const fieldsUpdated: string[] = [];
+  for (const inp of modalInputs) {
+    if (valueToApply !== '' && setControlValueWithEvents(inp, valueToApply)) {
+      inp.style.backgroundColor = '#dcfce7';
+      inp.style.outline = '2px solid #16a34a';
+      inp.dataset.notasSenecaStatus = 'filled';
+      fieldsUpdated.push(inp.id || 'notaCriterioModal');
+    }
+  }
+
+  let saved = false;
+  if (options.autoSave && fieldsUpdated.length > 0) {
+    const saveBtn = findModalSaveButton(modal, selectors);
+    if (saveBtn) {
+      saveBtn.click();
+      saved = true;
+    }
+  }
+
+  return { filled: fieldsUpdated.length > 0, saved, fieldsUpdated };
+}
+
+/**
+ * Applies ONLY approved grade fills to the active Seneca DOM view.
+ * - autoSave=false (default / step-by-step): NEVER clicks Save / Validate / Sign.
+ * - autoSave=true (explicitly confirmed batch mode): saves each approved student in modal mode
+ *   or clicks table Save after filling approved rows.
+ */
+export async function applyFillInstructions(
+  instructions: FillInstruction[],
+  options: { autoSave?: boolean; delayMs?: number } = {},
+  doc: Document = document,
+  selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
+): Promise<FillReport> {
+  const autoSave = Boolean(options.autoSave);
+  const delayMs = options.delayMs ?? 120;
+  const scan = scanSenecaDom(doc, selectors);
+  const details: FillReport['details'] = [];
+  let filledCount = 0;
+  let savedCount = 0;
+  let skippedCount = 0;
+
+  if (scan.mode === 'seneca-modal' || scan.mode === 'seneca-cuaderno') {
+    const approvedList = instructions.filter((inst) => inst.approved);
+
+    if (!autoSave) {
+      // Step-by-step mode: fill ONLY the first requested/active approved student and stop so teacher clicks Save
+      const target =
+        (scan.activeModalStudentId
+          ? approvedList.find((inst) => inst.slotId === scan.activeModalStudentId)
+          : undefined) ?? approvedList[0];
+
+      if (!target) {
+        return {
+          mode: scan.mode,
+          filledCount: 0,
+          savedCount: 0,
+          skippedCount: instructions.length,
+          details,
+        };
+      }
+
+      const res = fillSingleModalStudent(target, { autoSave: false }, doc, selectors);
+      if (res.filled) {
+        filledCount += 1;
+        details.push({ slotId: target.slotId, action: 'filled', fieldsUpdated: res.fieldsUpdated });
+      } else {
+        skippedCount += 1;
+        details.push({ slotId: target.slotId, action: 'skipped', fieldsUpdated: [] });
+      }
+      return { mode: scan.mode, filledCount, savedCount, skippedCount, details };
+    }
+
+    // Confirmed batch auto-save mode: iterate through every approved student in modal
+    for (const inst of instructions) {
+      const escapedId = CSS.escape(inst.slotId);
+      const cuadernoRow =
+        doc.querySelector<HTMLElement>(`#cuaderno-tbody tr[data-student-id="${escapedId}"]`) ??
+        doc.querySelector<HTMLElement>(`table.tabla-SNC tr[data-notas-seneca-slot-id="${escapedId}"]`) ??
+        null;
+
+      if (!inst.approved) {
+        skippedCount += 1;
+        if (cuadernoRow) {
+          applyRowHighlight(
+            cuadernoRow,
+            inst.status === 'amber' ? 'amber' : inst.status === 'red' ? 'red' : 'skipped',
+          );
+        }
+        details.push({ slotId: inst.slotId, action: 'skipped', fieldsUpdated: [] });
+        continue;
+      }
+
+      const res = fillSingleModalStudent(inst, { autoSave: true }, doc, selectors);
+      if (res.filled) {
+        filledCount += 1;
+        if (res.saved) savedCount += 1;
+        if (cuadernoRow) {
+          applyRowHighlight(cuadernoRow, 'filled');
+        }
+        details.push({
+          slotId: inst.slotId,
+          action: res.saved ? 'filled-and-saved' : 'filled',
+          fieldsUpdated: res.fieldsUpdated,
+        });
+      } else {
+        skippedCount += 1;
+        if (cuadernoRow) {
+          applyRowHighlight(cuadernoRow, 'skipped');
+        }
+        details.push({ slotId: inst.slotId, action: 'skipped', fieldsUpdated: [] });
+      }
+
+      if (delayMs > 0) {
+        await sleep(delayMs);
+      }
+    }
+
+    // Close modal at the end of batch so the teacher immediately sees the updated table
+    const openModal = doc.querySelector(selectors.modalContainer);
+    if (isElementVisible(openModal)) {
+      const closeBtn = openModal.querySelector<HTMLButtonElement>(selectors.modalCloseButton);
+      closeBtn?.click();
+    }
+
+    return { mode: scan.mode, filledCount, savedCount, skippedCount, details };
+  }
+
+  if (scan.mode === 'seneca-table') {
+    for (const inst of instructions) {
+      const escapedId = CSS.escape(inst.slotId);
+      const row =
+        doc.querySelector<HTMLElement>(`tr[data-notas-seneca-slot-id="${escapedId}"]`) ??
+        Array.from(doc.querySelectorAll<HTMLElement>(`tr[data-student-id="${escapedId}"]`)).find((el) =>
+          isElementVisible(el),
+        ) ??
+        null;
+
+      if (!row) {
+        skippedCount += 1;
+        details.push({ slotId: inst.slotId, action: 'skipped', fieldsUpdated: [] });
+        continue;
+      }
+
+      if (!inst.approved) {
+        skippedCount += 1;
+        const visualStatus =
+          inst.status === 'amber' ? 'amber' : inst.status === 'red' ? 'red' : 'skipped';
+        applyRowHighlight(row, visualStatus);
+        details.push({
+          slotId: inst.slotId,
+          action:
+            inst.status === 'amber'
+              ? 'marked-amber'
+              : inst.status === 'red'
+                ? 'marked-red'
+                : 'skipped',
+          fieldsUpdated: [],
+        });
+        continue;
+      }
+
+      const controls = Array.from(
+        row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input:not([type="hidden"]), select'),
+      );
+      const updatedFields: string[] = [];
+
+      controls.forEach((ctrl, ctrlIdx) => {
+        const fieldKey = ctrl.dataset.field || ctrl.name || ctrl.id || `field_${ctrlIdx}`;
+        const val = inst.values[fieldKey];
+        if (val !== undefined && val !== '') {
+          if (setControlValueWithEvents(ctrl, val)) {
+            updatedFields.push(fieldKey);
+          }
+        }
+      });
+
+      if (updatedFields.length > 0) {
+        filledCount += 1;
+        applyRowHighlight(row, 'filled');
+        details.push({ slotId: inst.slotId, action: 'filled', fieldsUpdated: updatedFields });
+      } else {
+        skippedCount += 1;
+        applyRowHighlight(row, 'skipped');
+        details.push({ slotId: inst.slotId, action: 'skipped', fieldsUpdated: [] });
+      }
+    }
+
+    if (autoSave && filledCount > 0) {
+      const saveBtn = doc.querySelector<HTMLButtonElement>('#btn-guardar');
+      if (saveBtn) {
+        saveBtn.click();
+        savedCount = filledCount;
+      }
+    }
+
+    return { mode: 'seneca-table', filledCount, savedCount, skippedCount, details };
+  }
+
+  return {
+    mode: 'unsupported',
+    filledCount: 0,
+    savedCount: 0,
+    skippedCount: instructions.length,
+    details,
+  };
+}

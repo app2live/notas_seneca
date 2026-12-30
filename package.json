@@ -1,0 +1,28 @@
+{
+  "name": "notas-seneca",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "100% local privacy-by-design Chrome MV3 extension to transfer grades from Excel/CSV to Seneca",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "fixtures:generate": "tsx scripts/generateFixtures.ts"
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@types/chrome": "^0.1.11",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

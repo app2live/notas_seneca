@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Notas Seneca (Local)",
+  "version": "0.1.0",
+  "description": "Local, privacy-by-design assistant to preview and fill grades from local Excel/CSV into Seneca.",
+  "permissions": ["sidePanel", "activeTab", "scripting"],
+  "action": {
+    "default_title": "Open Notas Seneca Local Panel"
+  },
+  "side_panel": {
+    "default_path": "sidepanel/index.html"
+  },
+  "background": {
+    "service_worker": "background/serviceWorker.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'none';"
+  }
+}

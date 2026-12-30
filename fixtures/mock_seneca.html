@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mock Séneca — Cuaderno y Evaluación (Datos 100% Ficticios)</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        margin: 20px;
+        color: #1f2937;
+        background: #f8fafc;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 16px;
+        background: #0f766e;
+        color: #ffffff;
+        border-radius: 6px;
+        margin-bottom: 12px;
+      }
+      .banner {
+        font-size: 13px;
+        background: #fef3c7;
+        border: 1px solid #f59e0b;
+        color: #92400e;
+        padding: 8px 12px;
+        border-radius: 6px;
+        margin-bottom: 14px;
+      }
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: flex-end;
+        background: #ffffff;
+        padding: 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        margin-bottom: 14px;
+      }
+      .filters label {
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+        font-weight: 600;
+        gap: 4px;
+      }
+      .filters select,
+      .filters input {
+        padding: 4px 8px;
+        border: 1px solid #94a3b8;
+        border-radius: 4px;
+      }
+      .view-tabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .view-tabs button {
+        padding: 6px 12px;
+        border: 1px solid #0f766e;
+        background: #ffffff;
+        color: #0f766e;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .view-tabs button.active {
+        background: #0f766e;
+        color: #ffffff;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      }
+      th,
+      td {
+        border: 1px solid #cbd5e1;
+        padding: 8px 10px;
+        text-align: left;
+      }
+      th {
+        background: #e2e8f0;
+        font-size: 13px;
+      }
+      input[type='text'],
+      input[type='number'] {
+        width: 78px;
+        padding: 4px 6px;
+      }
+      select {
+        padding: 4px 6px;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+      }
+      .modal-content {
+        background: #ffffff;
+        width: min(680px, 94vw);
+        border-radius: 8px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+        overflow: hidden;
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 16px;
+        background: #0f766e;
+        color: #ffffff;
+      }
+      .modal-body {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .student-nav {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .student-nav select {
+        flex: 1;
+      }
+      .criterion-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 8px;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+      }
+      .modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 12px 16px;
+        background: #f1f5f9;
+      }
+      .btn {
+        padding: 6px 12px;
+        border-radius: 4px;
+        border: 1px solid #0f766e;
+        background: #0f766e;
+        color: #ffffff;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .btn-cancel {
+        background: #ffffff;
+        color: #334155;
+        border-color: #94a3b8;
+      }
+      .actions {
+        margin-top: 14px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      #event-log {
+        margin-top: 16px;
+        padding: 10px;
+        background: #0f172a;
+        color: #e2e8f0;
+        border-radius: 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        max-height: 180px;
+        overflow-y: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Séneca Mock — Cuaderno de Clase y Evaluación (Datos 100 % Ficticios)</strong>
+      <span>MODO PRUEBAS LOCAL</span>
+    </header>
+
+    <div class="banner">
+      Copia local de pruebas basada en la estructura del DOM de Séneca con datos 100 % ficticios.
+      Nunca envía datos a internet ni modifica el Séneca real.
+    </div>
+
+    <section class="filters" aria-label="Filtros Séneca Mock">
+      <label>
+        Año académico
+        <select id="C_ANNO" name="C_ANNO" class="form-control required">
+          <option value="2025">2025-2026</option>
+          <option value="2026" selected>2026-2027</option>
+        </select>
+      </label>
+      <label>
+        Grupo / Materia
+        <select id="X_GRUALUPROMAT" name="X_GRUALUPROMAT" class="form-control required">
+          <option value="mock-grp-1" selected>INGLÉS 2ºA (FICTICIO)</option>
+        </select>
+      </label>
+      <label>
+        Evaluación
+        <select id="X_CONVCENTRO" name="X_CONVCENTRO" class="form-control required">
+          <option value="eval1" selected>1ª Evaluación</option>
+          <option value="eval2">2ª Evaluación</option>
+        </select>
+      </label>
+      <label>
+        Categoría
+        <select id="X_CATACTEVA" name="X_CATACTEVA" class="form-control required">
+          <option value="-2" selected>Todas</option>
+        </select>
+      </label>
+      <label>
+        Fecha entrega
+        <input id="F_ENTREGA" name="F_ENTREGA" type="text" value="30/12/2026" />
+      </label>
+      <button id="REFRESCAR" type="button" class="btn">Refrescar</button>
+    </section>
+
+    <div class="view-tabs">
+      <button id="tab-cuaderno" type="button" class="active">Vista Cuaderno (Modal)</button>
+      <button id="tab-evaluacion" type="button">Vista Evaluación (Tabla directa)</button>
+    </div>
+
+    <!-- Vista 1: Cuaderno de clase real de Séneca (tabla + modal de calificación) -->
+    <section id="view-cuaderno">
+      <table id="Gen_Id_000001" class="table tabla-SNC TableData">
+        <thead>
+          <tr>
+            <th>Alumno/a</th>
+            <th>Seguimiento</th>
+            <th>Comentario</th>
+            <th>Actividad 1 (Eval 1)</th>
+          </tr>
+        </thead>
+        <tbody id="cuaderno-tbody"></tbody>
+      </table>
+    </section>
+
+    <!-- Vista 2: Tabla directa con inputs y selects por fila -->
+    <section id="view-evaluacion" class="hidden">
+      <table id="tabla-calificaciones" data-seneca-table="calificaciones">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Alumno/a</th>
+            <th>Nota 1ª Ev.</th>
+            <th>Calificación</th>
+            <th>Estado AJAX (simulado)</th>
+          </tr>
+        </thead>
+        <tbody id="evaluacion-tbody"></tbody>
+      </table>
+
+      <div class="actions">
+        <button id="btn-guardar" type="button" class="btn" data-save-count="0">
+          Guardar / Validar (solo manual)
+        </button>
+        <span id="save-status">No guardado</span>
+      </div>
+    </section>
+
+    <!-- Modal de calificación de actividad (estructura fiel a Séneca Cuaderno) -->
+    <div id="seneca-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h4 class="modal-title" style="margin: 0">LIBRO DE CLASE — Actividad 1 (Ficticia)</h4>
+          <button id="btn-close-modal" type="button" class="close btn-cancel">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="student-nav">
+            <button type="button" class="btn btn-sm btnAlumnoAnterior" title="Anterior">◀</button>
+            <select
+              id="selecbuscadoralumnado"
+              name="selecbuscadoralumnado"
+              class="select-buscador w-100"
+              aria-label="Seleccionar alumno"
+            ></select>
+            <button type="button" class="btn btn-sm btnAlumnoSiguiente" title="Siguiente">▶</button>
+          </div>
+
+          <div class="criterion-row">
+            <label for="X_CRIEVACOMBAS_9001">CRI.1.1 — Comprensión oral y escrita (Ficticio)</label>
+            <input
+              id="X_CRIEVACOMBAS_9001"
+              type="number"
+              min="1"
+              max="10"
+              step="0.25"
+              class="form-control notaCriterioModal notaDestacada"
+              value=""
+            />
+            <input
+              id="C_NIVLOMLOE_MODAL_9001"
+              name="C_NIVLOMLOE"
+              type="text"
+              readonly
+              class="form-control C_NIVLOMLOE_MODAL"
+              value=""
+            />
+          </div>
+
+          <div class="criterion-row">
+            <label for="X_CRIEVACOMBAS_9002">CRI.1.2 — Expresión y producción (Ficticio)</label>
+            <input
+              id="X_CRIEVACOMBAS_9002"
+              type="number"
+              min="1"
+              max="10"
+              step="0.25"
+              class="form-control notaCriterioModal notaDestacada"
+              value=""
+            />
+            <input
+              id="C_NIVLOMLOE_MODAL_9002"
+              name="C_NIVLOMLOE"
+              type="text"
+              readonly
+              class="form-control C_NIVLOMLOE_MODAL"
+              value=""
+            />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-modal-guardar" type="button" class="btn btn-sm" data-save-count="0">
+            Guardar y continuar
+          </button>
+          <button id="btn-modal-salir" type="button" class="btn btn-sm btn-cancel">Salir</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="event-log" aria-live="polite"></div>
+
+    <script>
+      const STUDENTS = [
+        { id: 'stu-1', name: 'García Núñez, María José' },
+        { id: 'stu-2', name: 'Morales Vega, Juan Carlos' },
+        { id: 'stu-3', name: 'Pérez López, Ana' },
+        { id: 'stu-4', name: 'Ruiz Sánchez, Alejandro' },
+        { id: 'stu-5', name: 'Ruiz Sánchez, Alejandro' },
+        { id: 'stu-6', name: 'Fernández Gómez, Pablo Antonio' },
+        { id: 'stu-7', name: 'Torres Blanco, Sofía' },
+        { id: 'stu-8', name: 'Navarro Gil, Hugo' },
+        { id: 'stu-9', name: 'Delgado Ortiz, Carmen' },
+      ];
+
+      const modalState = new Map();
+      window.__senecaMockEvents = [];
+
+      const eventLog = document.getElementById('event-log');
+      const cuadernoTbody = document.getElementById('cuaderno-tbody');
+      const evaluacionTbody = document.getElementById('evaluacion-tbody');
+      const studentSelect = document.getElementById('selecbuscadoralumnado');
+      const modalBackdrop = document.getElementById('seneca-modal-backdrop');
+      const criterioInputs = Array.from(document.querySelectorAll('input.notaCriterioModal'));
+
+      function logEvent(studentId, field, type, value) {
+        window.__senecaMockEvents.push({ studentId, field, type, value });
+        const line = document.createElement('div');
+        line.textContent = `[${studentId}] ${field} -> ${type} (${value})`;
+        eventLog.appendChild(line);
+      }
+
+      function computeLomloe(val) {
+        const num = Number(String(val).replace(',', '.'));
+        if (!Number.isFinite(num) || val === '') return '';
+        if (num < 5) return 'IN';
+        if (num < 6) return 'SU';
+        if (num < 7) return 'BI';
+        if (num < 9) return 'NT';
+        return 'SB';
+      }
+
+      function syncModalForStudent(studentId) {
+        const saved = modalState.get(studentId) || {};
+        criterioInputs.forEach((inp) => {
+          inp.value = saved[inp.id] ?? '';
+          const niv = document.getElementById(inp.id.replace('X_CRIEVACOMBAS_', 'C_NIVLOMLOE_MODAL_'));
+          if (niv) niv.value = computeLomloe(inp.value);
+        });
+      }
+
+      function openModalForStudent(studentId) {
+        studentSelect.value = studentId;
+        syncModalForStudent(studentId);
+        modalBackdrop.classList.remove('hidden');
+      }
+
+      // Render both views and student selector
+      STUDENTS.forEach((stu, idx) => {
+        const opt = document.createElement('option');
+        opt.value = stu.id;
+        opt.textContent = stu.name;
+        studentSelect.appendChild(opt);
+
+        // Cuaderno row
+        const trC = document.createElement('tr');
+        trC.dataset.studentId = stu.id;
+        trC.innerHTML = `
+          <td class="enlaceTabla text-left snc-col-0 cuerpo1 celdaConEnlaces">${stu.name}</td>
+          <td class="text-left snc-col-1 cuerpo1">OK</td>
+          <td class="text-left snc-col-2 cuerpo1">—</td>
+          <td class="text-left snc-col-3 cuerpo1 celdaConEnlaces">
+            <button type="button" class="btn btn-sm btn-open-modal" data-student-id="${stu.id}">Calificar</button>
+            <span class="saved-badge" data-saved-for="${stu.id}"></span>
+          </td>
+        `;
+        cuadernoTbody.appendChild(trC);
+
+        // Evaluacion flat row
+        const trE = document.createElement('tr');
+        trE.dataset.studentId = stu.id;
+        trE.innerHTML = `
+          <td>${idx + 1}</td>
+          <td class="seneca-student-name">${stu.name}</td>
+          <td><input type="text" data-field="eval1" aria-label="Nota 1ª Ev. ${stu.name}" value="" /></td>
+          <td>
+            <select data-field="codigo" aria-label="Calificación ${stu.name}">
+              <option value=""></option>
+              <option value="IN">IN</option>
+              <option value="SU">SU</option>
+              <option value="BI">BI</option>
+              <option value="NT">NT</option>
+              <option value="SB">SB</option>
+            </select>
+          </td>
+          <td class="ajax-status" data-dirty="false">Sin cambios</td>
+        `;
+        evaluacionTbody.appendChild(trE);
+      });
+
+      cuadernoTbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-open-modal');
+        if (btn) openModalForStudent(btn.dataset.studentId);
+      });
+
+      evaluacionTbody.querySelectorAll('tr').forEach((row) => {
+        row.querySelectorAll('input, select').forEach((control) => {
+          ['input', 'change', 'blur'].forEach((eventName) => {
+            control.addEventListener(eventName, () => {
+              logEvent(row.dataset.studentId, control.dataset.field, eventName, control.value);
+              const statusCell = row.querySelector('.ajax-status');
+              if (statusCell && (eventName === 'change' || eventName === 'blur')) {
+                statusCell.dataset.dirty = 'true';
+                statusCell.textContent = `Modificado (${eventName}: ${control.value})`;
+              }
+            });
+          });
+        });
+      });
+
+      criterioInputs.forEach((inp) => {
+        ['input', 'change', 'blur'].forEach((eventName) => {
+          inp.addEventListener(eventName, () => {
+            const studentId = studentSelect.value;
+            logEvent(studentId, inp.id, eventName, inp.value);
+            const niv = document.getElementById(inp.id.replace('X_CRIEVACOMBAS_', 'C_NIVLOMLOE_MODAL_'));
+            if (niv) niv.value = computeLomloe(inp.value);
+          });
+        });
+      });
+
+      studentSelect.addEventListener('change', () => {
+        syncModalForStudent(studentSelect.value);
+      });
+
+      document.querySelector('.btnAlumnoAnterior').addEventListener('click', () => {
+        if (studentSelect.selectedIndex > 0) {
+          studentSelect.selectedIndex -= 1;
+          syncModalForStudent(studentSelect.value);
+        }
+      });
+
+      document.querySelector('.btnAlumnoSiguiente').addEventListener('click', () => {
+        if (studentSelect.selectedIndex < studentSelect.options.length - 1) {
+          studentSelect.selectedIndex += 1;
+          syncModalForStudent(studentSelect.value);
+        }
+      });
+
+      document.getElementById('btn-modal-guardar').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        btn.dataset.saveCount = String(Number(btn.dataset.saveCount || '0') + 1);
+        const studentId = studentSelect.value;
+        const snapshot = {};
+        criterioInputs.forEach((inp) => {
+          snapshot[inp.id] = inp.value;
+        });
+        modalState.set(studentId, snapshot);
+        const badge = document.querySelector(`[data-saved-for="${studentId}"]`);
+        if (badge) badge.textContent = `Guardado (${Object.values(snapshot).join(' / ')})`;
+      });
+
+      document.getElementById('btn-modal-salir').addEventListener('click', () => {
+        modalBackdrop.classList.add('hidden');
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        modalBackdrop.classList.add('hidden');
+      });
+
+      document.getElementById('btn-guardar').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        const next = Number(btn.dataset.saveCount || '0') + 1;
+        btn.dataset.saveCount = String(next);
+        document.getElementById('save-status').textContent = `Guardado manual #${next}`;
+      });
+
+      // View switcher
+      const tabCuaderno = document.getElementById('tab-cuaderno');
+      const tabEvaluacion = document.getElementById('tab-evaluacion');
+      const viewCuaderno = document.getElementById('view-cuaderno');
+      const viewEvaluacion = document.getElementById('view-evaluacion');
+
+      tabCuaderno.addEventListener('click', () => {
+        tabCuaderno.classList.add('active');
+        tabEvaluacion.classList.remove('active');
+        viewCuaderno.classList.remove('hidden');
+        viewEvaluacion.classList.add('hidden');
+      });
+
+      tabEvaluacion.addEventListener('click', () => {
+        tabEvaluacion.classList.add('active');
+        tabCuaderno.classList.remove('active');
+        viewEvaluacion.classList.remove('hidden');
+        viewCuaderno.classList.add('hidden');
+      });
+    </script>
+  </body>
+</html>
