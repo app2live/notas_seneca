@@ -14,6 +14,7 @@ export interface ExtensionPreferences {
   allowedCodes: string[];
   lastStudentColumn: string;
   lastGradeColumn: string;
+  donationPromptDismissed: boolean;
 }
 
 export const PREFERENCES_STORAGE_KEY = 'notas_seneca_preferences_v1';
@@ -28,6 +29,7 @@ export const DEFAULT_PREFERENCES: ExtensionPreferences = {
   allowedCodes: ['IN', 'SU', 'BI', 'NT', 'SB'],
   lastStudentColumn: '',
   lastGradeColumn: '',
+  donationPromptDismissed: false,
 };
 
 export interface StorageLike {
@@ -54,6 +56,7 @@ export function loadPreferences(storage: StorageLike = window.localStorage): Ext
         : [...DEFAULT_PREFERENCES.allowedCodes],
       lastStudentColumn: typeof parsed.lastStudentColumn === 'string' ? parsed.lastStudentColumn.slice(0, 60) : '',
       lastGradeColumn: typeof parsed.lastGradeColumn === 'string' ? parsed.lastGradeColumn.slice(0, 60) : '',
+      donationPromptDismissed: parsed.donationPromptDismissed === true,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
@@ -74,6 +77,7 @@ export function savePreferences(
     allowedCodes: prefs.allowedCodes.slice(0, 20),
     lastStudentColumn: prefs.lastStudentColumn.slice(0, 60),
     lastGradeColumn: prefs.lastGradeColumn.slice(0, 60),
+    donationPromptDismissed: prefs.donationPromptDismissed === true,
   };
   storage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(sanitized));
 }

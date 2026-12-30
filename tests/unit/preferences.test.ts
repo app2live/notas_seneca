@@ -40,6 +40,7 @@ describe('preferences (non-PII localStorage)', () => {
         maxGrade: 10,
         lastStudentColumn: 'Alumno',
         lastGradeColumn: 'Nota 1Ev',
+        donationPromptDismissed: true,
       },
       storage,
     );
@@ -49,5 +50,6 @@ describe('preferences (non-PII localStorage)', () => {
     expect(loaded.minGrade).toBe(1);
     expect(loaded.lastStudentColumn).toBe('Alumno');
     expect(loaded.lastGradeColumn).toBe('Nota 1Ev');
+    expect(loaded.donationPromptDismissed).toBe(true);
   });
 });

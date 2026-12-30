@@ -157,6 +157,41 @@
           Calcula la vista previa para habilitar el volcado.
         </p>
       </section>
+
+      <aside id="donation-prompt" class="donation-card hidden" aria-label="Apoyo voluntario">
+        <p class="donation-title">¡Listo! ¿Te ha ahorrado tiempo?</p>
+        <p class="donation-copy">
+          Esta extensión es <strong>gratis y 100 % local</strong>. Si te resulta útil, puedes
+          enviar <strong>1 €</strong> por PayPal a <strong>app2live</strong>.
+        </p>
+        <div class="donation-actions">
+          <a
+            id="link-donation-prompt"
+            class="btn-paypal"
+            href="https://paypal.me/app2live/1"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Invitar 1 € por PayPal
+          </a>
+          <button id="btn-donation-later" type="button" class="btn-secondary-sm">Ahora no</button>
+          <button id="btn-donation-dismiss" type="button" class="btn-link-muted">
+            No volver a mostrar
+          </button>
+        </div>
+      </aside>
+
+      <footer class="panel-footer">
+        <span>Gratis y 100 % local ·</span>
+        <a
+          id="link-donation-footer"
+          href="https://paypal.me/app2live/1"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Invítame a 1 € (PayPal)
+        </a>
+      </footer>
     </main>
     <script type="module" src="./main.ts"></script>
   </body>

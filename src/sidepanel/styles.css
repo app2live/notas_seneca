@@ -339,3 +339,72 @@ tr.status-red {
   font-size: 12px;
   font-weight: 600;
 }
+
+.donation-card {
+  background: #f0fdfa;
+  border: 1px solid #5eead4;
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  color: #134e4a;
+}
+
+.donation-title {
+  margin: 0 0 4px 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.donation-copy {
+  margin: 0 0 8px 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.donation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-paypal {
+  display: inline-block;
+  background: #0070ba;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 4px;
+}
+
+.btn-paypal:hover {
+  background: #005ea6;
+}
+
+.btn-link-muted {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 11px;
+  padding: 0;
+}
+
+.panel-footer {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  padding: 4px 0 2px;
+}
+
+.panel-footer a {
+  color: var(--teal);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.panel-footer a:hover {
+  text-decoration: underline;
+}

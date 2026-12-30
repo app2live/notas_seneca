@@ -49,6 +49,15 @@ const batchConfirmText = document.getElementById('batch-confirm-text') as HTMLPa
 const btnCancelBatch = document.getElementById('btn-cancel-batch') as HTMLButtonElement;
 const btnConfirmBatch = document.getElementById('btn-confirm-batch') as HTMLButtonElement;
 const applyStatus = document.getElementById('apply-status') as HTMLParagraphElement;
+const donationPrompt = document.getElementById('donation-prompt') as HTMLElement;
+const btnDonationLater = document.getElementById('btn-donation-later') as HTMLButtonElement;
+const btnDonationDismiss = document.getElementById('btn-donation-dismiss') as HTMLButtonElement;
+
+function maybeShowDonationPrompt(): void {
+  if (prefs.targetMode === 'real' && !prefs.donationPromptDismissed) {
+    donationPrompt.classList.remove('hidden');
+  }
+}
 
 function getApprovedInstructions(): FillInstruction[] {
   if (!currentPlan) return [];
@@ -456,6 +465,9 @@ btnApplyStep.addEventListener('click', async () => {
       if (res.filled) {
         stepCursor += 1;
         applyStatus.textContent = `Alumno ${stepCursor}/${approved.length} rellenado. Revisa en Séneca, pulsa «Guardar y continuar» y luego avanza al siguiente.`;
+        if (stepCursor >= approved.length) {
+          maybeShowDonationPrompt();
+        }
       } else {
         applyStatus.textContent = 'No se pudo rellenar el alumno actual en el modal.';
       }
@@ -470,6 +482,9 @@ btnApplyStep.addEventListener('click', async () => {
     });
 
     applyStatus.textContent = `Rellenados: ${report.filledCount} · Omitidos: ${report.skippedCount}. Recuerda pulsar Guardar manualmente.`;
+    if (report.filledCount > 0) {
+      maybeShowDonationPrompt();
+    }
   } catch (err) {
     applyStatus.textContent = err instanceof Error ? err.message : 'Error al rellenar.';
   }
@@ -503,9 +518,22 @@ btnConfirmBatch.addEventListener('click', async () => {
     });
 
     applyStatus.textContent = `Lote completado: ${report.filledCount} rellenados, ${report.savedCount} guardados, ${report.skippedCount} omitidos.`;
+    if (report.filledCount > 0) {
+      maybeShowDonationPrompt();
+    }
   } catch (err) {
     applyStatus.textContent = err instanceof Error ? err.message : 'Error en lote automático.';
   }
+});
+
+btnDonationLater.addEventListener('click', () => {
+  donationPrompt.classList.add('hidden');
+});
+
+btnDonationDismiss.addEventListener('click', () => {
+  prefs = { ...prefs, donationPromptDismissed: true };
+  savePreferences(prefs);
+  donationPrompt.classList.add('hidden');
 });
 
 syncPrefsToInputs();
