@@ -57,6 +57,7 @@ test('Evaluacion table view: runs dry-run from XLSX, fills only approved green r
   });
 
   expect(scan.mode).toBe('seneca-table');
+  expect(scan.isMockPage).toBe(true);
   expect(scan.slots).toHaveLength(9);
   expect(scan.availableFields).toEqual(['eval1', 'codigo']);
 
@@ -80,7 +81,7 @@ test('Evaluacion table view: runs dry-run from XLSX, fills only approved green r
   const validated = validateSheetRows(sheet, mapping);
   const plan = buildDryRunPlan(validated, scan.slots, mapping);
 
-  expect(plan.summary).toEqual({ green: 3, amber: 2, red: 5, total: 10 });
+  expect(plan.summary).toEqual({ green: 4, amber: 1, red: 5, total: 10 });
 
   const instructions: FillInstruction[] = plan.entries
     .filter((entry) => entry.targetSlot !== null)
@@ -103,15 +104,17 @@ test('Evaluacion table view: runs dry-run from XLSX, fills only approved green r
   }, instructions);
 
   expect(report.mode).toBe('seneca-table');
-  expect(report.filledCount).toBe(3);
+  expect(report.filledCount).toBe(4);
   expect(report.savedCount).toBe(0);
 
   await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-2"] input[data-field="eval1"]')).toHaveValue('7,5');
   await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-2"] select[data-field="codigo"]')).toHaveValue('NT');
   await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-3"] input[data-field="eval1"]')).toHaveValue('9,5');
+  await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-4"] input[data-field="eval1"]')).toHaveValue('6');
+  await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-4"] select[data-field="codigo"]')).toHaveValue('BI');
   await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-9"] input[data-field="eval1"]')).toHaveValue('4,5');
 
-  await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-4"] input[data-field="eval1"]')).toHaveValue('');
+  await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-6"] input[data-field="eval1"]')).toHaveValue('');
   await expect(page.locator('#evaluacion-tbody tr[data-student-id="stu-7"] input[data-field="eval1"]')).toHaveValue('');
 
   const eventTypes = await page.evaluate(() => {

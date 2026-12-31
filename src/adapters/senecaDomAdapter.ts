@@ -31,6 +31,7 @@ export const DEFAULT_SENECA_SELECTORS: SenecaSelectors = {
 
 export interface DomScanResult {
   mode: SenecaViewMode;
+  isMockPage: boolean;
   activeModalStudentId: string | null;
   availableFields: string[];
   slots: DomStudentSlot[];
@@ -153,10 +154,19 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isMockDocument(doc: Document): boolean {
+  return (
+    doc.documentElement?.dataset?.notasSenecaMock === 'true' ||
+    doc.URL.includes('/demo/mock_seneca.html') ||
+    doc.URL.endsWith('mock_seneca.html')
+  );
+}
+
 export function scanSenecaDom(
   doc: Document = document,
   selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
 ): DomScanResult {
+  const isMockPage = isMockDocument(doc);
   // 1. Open Cuaderno modal when visible
   const modal = doc.querySelector(selectors.modalContainer);
   const modalSelect = modal?.querySelector<HTMLSelectElement>(selectors.modalStudentSelect) ?? null;
@@ -188,6 +198,7 @@ export function scanSenecaDom(
 
     return {
       mode: 'seneca-modal',
+      isMockPage,
       activeModalStudentId: modalSelect.value || null,
       availableFields: ['nota_actividad'],
       slots,
@@ -244,6 +255,7 @@ export function scanSenecaDom(
     if (slots.length > 0) {
       return {
         mode: 'seneca-table',
+        isMockPage,
         activeModalStudentId: null,
         availableFields: [...availableFields],
         slots,
@@ -286,6 +298,7 @@ export function scanSenecaDom(
     if (slots.length > 0) {
       return {
         mode: 'seneca-cuaderno',
+        isMockPage,
         activeModalStudentId: null,
         availableFields: ['nota_actividad'],
         slots,
@@ -295,6 +308,7 @@ export function scanSenecaDom(
 
   return {
     mode: 'unsupported',
+    isMockPage,
     activeModalStudentId: null,
     availableFields: [],
     slots: [],

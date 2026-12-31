@@ -21,13 +21,17 @@ function createMemoryStorage(): StorageLike {
 }
 
 describe('preferences (non-PII localStorage)', () => {
-  it('defaults to dummy mode when storage is empty or corrupted', () => {
+  it('defaults to dummy mode and minGrade=1 when storage is empty, corrupted, or has legacy minGrade < 1', () => {
     const storage = createMemoryStorage();
     expect(loadPreferences(storage)).toEqual(DEFAULT_PREFERENCES);
     expect(loadPreferences(storage).targetMode).toBe('dummy');
+    expect(loadPreferences(storage).minGrade).toBe(1);
 
     storage.setItem(PREFERENCES_STORAGE_KEY, '{invalid-json');
     expect(loadPreferences(storage)).toEqual(DEFAULT_PREFERENCES);
+
+    storage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({ minGrade: 0 }));
+    expect(loadPreferences(storage).minGrade).toBe(1);
   });
 
   it('persists and reloads non-PII mode and scale preferences', () => {

@@ -22,7 +22,7 @@ export const PREFERENCES_STORAGE_KEY = 'notas_seneca_preferences_v1';
 export const DEFAULT_PREFERENCES: ExtensionPreferences = {
   targetMode: 'dummy',
   scaleMode: 'numeric',
-  minGrade: 0,
+  minGrade: 1,
   maxGrade: 10,
   maxDecimals: 2,
   decimalSeparator: ',',
@@ -47,7 +47,10 @@ export function loadPreferences(storage: StorageLike = window.localStorage): Ext
     return {
       targetMode: parsed.targetMode === 'real' ? 'real' : 'dummy',
       scaleMode: parsed.scaleMode === 'code' ? 'code' : 'numeric',
-      minGrade: typeof parsed.minGrade === 'number' && Number.isFinite(parsed.minGrade) ? parsed.minGrade : DEFAULT_PREFERENCES.minGrade,
+      minGrade:
+        typeof parsed.minGrade === 'number' && Number.isFinite(parsed.minGrade) && parsed.minGrade >= 1
+          ? parsed.minGrade
+          : DEFAULT_PREFERENCES.minGrade,
       maxGrade: typeof parsed.maxGrade === 'number' && Number.isFinite(parsed.maxGrade) ? parsed.maxGrade : DEFAULT_PREFERENCES.maxGrade,
       maxDecimals: typeof parsed.maxDecimals === 'number' && Number.isInteger(parsed.maxDecimals) && parsed.maxDecimals >= 0 ? parsed.maxDecimals : DEFAULT_PREFERENCES.maxDecimals,
       decimalSeparator: parsed.decimalSeparator === '.' ? '.' : ',',
@@ -70,7 +73,7 @@ export function savePreferences(
   const sanitized: ExtensionPreferences = {
     targetMode: prefs.targetMode === 'real' ? 'real' : 'dummy',
     scaleMode: prefs.scaleMode === 'code' ? 'code' : 'numeric',
-    minGrade: prefs.minGrade,
+    minGrade: Math.max(1, prefs.minGrade),
     maxGrade: prefs.maxGrade,
     maxDecimals: prefs.maxDecimals,
     decimalSeparator: prefs.decimalSeparator === '.' ? '.' : ',',

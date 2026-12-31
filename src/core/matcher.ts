@@ -25,13 +25,15 @@ export function buildDryRunPlan(
   }
 
   const entries: MatchEntry[] = rows.map((row) => {
+    const exactMatches = row.tokenKey ? (slotsByTokenKey.get(row.tokenKey) ?? []) : [];
+
     if (row.issues.includes('DUPLICATE_STUDENT')) {
       return {
         status: 'red',
         reason: 'DUPLICATE_STUDENT',
         sourceRow: row,
         targetSlot: null,
-        candidates: [],
+        candidates: exactMatches,
         proposedValues: {},
         approved: false,
       };
@@ -43,7 +45,7 @@ export function buildDryRunPlan(
         reason: 'INVALID_GRADE',
         sourceRow: row,
         targetSlot: null,
-        candidates: [],
+        candidates: exactMatches,
         proposedValues: {},
         approved: false,
       };
@@ -55,13 +57,11 @@ export function buildDryRunPlan(
         reason: 'EMPTY_GRADE',
         sourceRow: row,
         targetSlot: null,
-        candidates: [],
+        candidates: exactMatches,
         proposedValues: {},
         approved: false,
       };
     }
-
-    const exactMatches = row.tokenKey ? (slotsByTokenKey.get(row.tokenKey) ?? []) : [];
 
     if (exactMatches.length === 1) {
       return {

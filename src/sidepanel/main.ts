@@ -8,7 +8,13 @@ import type {
 import { buildBackupCsv, buildBackupFilename } from '../core/backup';
 import { buildDryRunPlan } from '../core/matcher';
 import { detectDefaultColumns, parseSpreadsheetBuffer } from '../core/parser';
-import type { ColumnMapping, DryRunPlan, GradeScaleConfig, ParsedSheet } from '../core/types';
+import type {
+  ColumnMapping,
+  DryRunPlan,
+  GradeScaleConfig,
+  MatchEntry,
+  ParsedSheet,
+} from '../core/types';
 import { validateSheetRows } from '../core/validator';
 import { loadPreferences, savePreferences, type ExtensionPreferences } from './preferences';
 
@@ -16,24 +22,40 @@ let prefs: ExtensionPreferences = loadPreferences();
 let currentSheet: ParsedSheet | null = null;
 let isDemoSheetLoaded = false;
 let currentScan: DomScanResult | null = null;
+let scannedTabId: number | null = null;
 let currentPlan: DryRunPlan | null = null;
 let stepCursor = 0;
+let execMode: 'step' | 'auto' = 'step';
+let isApplying = false;
+let demoStep: 0 | 1 | 2 | 3 | 4 = 0;
 
 const btnModeReal = document.getElementById('btn-mode-real') as HTMLButtonElement;
 const btnModeDummy = document.getElementById('btn-mode-dummy') as HTMLButtonElement;
-const dummyBanner = document.getElementById('dummy-banner') as HTMLDivElement;
-const btnOpenDummy = document.getElementById('btn-open-dummy') as HTMLButtonElement;
-const btnLoadDemoCsv = document.getElementById('btn-load-demo-csv') as HTMLButtonElement;
+const btnStartDemo = document.getElementById('btn-start-demo') as HTMLButtonElement;
+const demoTourCard = document.getElementById('demo-tour-card') as HTMLElement;
+const demoTourStep = document.getElementById('demo-tour-step') as HTMLSpanElement;
+const demoTourText = document.getElementById('demo-tour-text') as HTMLParagraphElement;
+const btnDemoClose = document.getElementById('btn-demo-close') as HTMLButtonElement;
+const btnDemoPrev = document.getElementById('btn-demo-prev') as HTMLButtonElement;
+const btnDemoNext = document.getElementById('btn-demo-next') as HTMLButtonElement;
+const btnDemoRun = document.getElementById('btn-demo-run') as HTMLButtonElement;
 const realModeDisclaimer = document.getElementById('real-mode-disclaimer') as HTMLElement;
 const btnCancelReal = document.getElementById('btn-cancel-real') as HTMLButtonElement;
 const btnConfirmReal = document.getElementById('btn-confirm-real') as HTMLButtonElement;
-const fileInput = document.getElementById('file-input') as HTMLInputElement;
-const fileStatus = document.getElementById('file-status') as HTMLParagraphElement;
+
 const btnScan = document.getElementById('btn-scan') as HTMLButtonElement;
 const scanStatus = document.getElementById('scan-status') as HTMLSpanElement;
 const domDiagnosticBox = document.getElementById('dom-diagnostic-box') as HTMLDivElement;
 const btnCopyDiagnostic = document.getElementById('btn-copy-diagnostic') as HTMLButtonElement;
 const diagnosticStatus = document.getElementById('diagnostic-status') as HTMLSpanElement;
+
+const fileDropzone = document.getElementById('file-dropzone') as HTMLLabelElement;
+const fileInput = document.getElementById('file-input') as HTMLInputElement;
+const fileStatus = document.getElementById('file-status') as HTMLParagraphElement;
+
+const mappingCard = document.getElementById('mapping-card') as HTMLElement;
+const mappingDetails = document.getElementById('mapping-details') as HTMLDetailsElement;
+const mappingSummary = document.getElementById('mapping-summary') as HTMLElement;
 const selectStudentCol = document.getElementById('select-student-col') as HTMLSelectElement;
 const selectGradeCol = document.getElementById('select-grade-col') as HTMLSelectElement;
 const selectTargetField = document.getElementById('select-target-field') as HTMLSelectElement;
@@ -42,12 +64,16 @@ const numericOptions = document.getElementById('numeric-options') as HTMLDivElem
 const inputMin = document.getElementById('input-min') as HTMLInputElement;
 const inputMax = document.getElementById('input-max') as HTMLInputElement;
 const inputDecimals = document.getElementById('input-decimals') as HTMLInputElement;
-const btnDryRun = document.getElementById('btn-dry-run') as HTMLButtonElement;
+
+const previewCard = document.getElementById('preview-card') as HTMLElement;
+const chkOnlyIssues = document.getElementById('chk-only-issues') as HTMLInputElement;
 const summaryBadges = document.getElementById('summary-badges') as HTMLDivElement;
 const previewTbody = document.getElementById('preview-tbody') as HTMLTableSectionElement;
 
-const radioExecStep = document.getElementById('radio-exec-step') as HTMLInputElement;
-const radioExecAuto = document.getElementById('radio-exec-auto') as HTMLInputElement;
+const applyCard = document.getElementById('apply-card') as HTMLElement;
+const btnExecStep = document.getElementById('btn-exec-step') as HTMLButtonElement;
+const btnExecAuto = document.getElementById('btn-exec-auto') as HTMLButtonElement;
+const execModeHint = document.getElementById('exec-mode-hint') as HTMLParagraphElement;
 const stepControls = document.getElementById('step-controls') as HTMLDivElement;
 const autoControls = document.getElementById('auto-controls') as HTMLDivElement;
 const btnApplyStep = document.getElementById('btn-apply-step') as HTMLButtonElement;
@@ -60,6 +86,7 @@ const backupStatus = document.getElementById('backup-status') as HTMLSpanElement
 const btnCancelBatch = document.getElementById('btn-cancel-batch') as HTMLButtonElement;
 const btnConfirmBatch = document.getElementById('btn-confirm-batch') as HTMLButtonElement;
 const applyStatus = document.getElementById('apply-status') as HTMLParagraphElement;
+
 const donationPrompt = document.getElementById('donation-prompt') as HTMLElement;
 const btnDonationLater = document.getElementById('btn-donation-later') as HTMLButtonElement;
 const btnDonationDismiss = document.getElementById('btn-donation-dismiss') as HTMLButtonElement;
@@ -67,13 +94,32 @@ const feedbackPrompt = document.getElementById('feedback-prompt') as HTMLElement
 const btnOpenFeedback = document.getElementById('btn-open-feedback') as HTMLButtonElement;
 const btnFeedbackClose = document.getElementById('btn-feedback-close') as HTMLButtonElement;
 
+function formatStudentMismatchTooltip(entry: MatchEntry): string {
+  if (entry.reason === 'AMBIGUOUS_MATCH') {
+    return 'Hay varios alumnos con el mismo nombre en Séneca';
+  }
+  if (entry.reason === 'FUZZY_MATCH') {
+    return entry.candidates[0]
+      ? `Nombre parecido en Séneca: ${entry.candidates[0].displayName}`
+      : 'Nombre parecido en Séneca';
+  }
+  return 'No coincide exactamente con ningún alumno de la clase en Séneca';
+}
+
+function formatTargetFieldLabel(field: string): string {
+  if (field === 'nota_actividad') return 'Nota de la actividad';
+  if (field === 'eval1') return 'Nota 1ª Evaluación';
+  if (field === 'codigo') return 'Calificación (letras)';
+  return field;
+}
+
 function maybeShowDonationPrompt(): void {
   if (prefs.targetMode === 'real' && !prefs.donationPromptDismissed) {
     donationPrompt.classList.remove('hidden');
   }
 }
 
-function getApprovedInstructions(): FillInstruction[] {
+function getMarkedInstructions(): FillInstruction[] {
   if (!currentPlan) return [];
   return currentPlan.entries
     .filter((entry) => entry.approved && entry.targetSlot !== null)
@@ -98,16 +144,22 @@ function getAllTargetInstructions(): FillInstruction[] {
 }
 
 function syncModeUi(): void {
+  const isDemoActive = demoStep !== 0;
   const isDummy = prefs.targetMode === 'dummy';
-  btnModeReal.classList.toggle('active', !isDummy);
-  btnModeDummy.classList.toggle('active', isDummy);
-  dummyBanner.classList.toggle('hidden', !isDummy);
+  btnStartDemo.classList.toggle('active', isDemoActive);
+  btnModeDummy.classList.toggle('active', !isDemoActive && isDummy);
+  btnModeReal.classList.toggle('active', !isDemoActive && !isDummy);
 }
 
 function syncExecModeUi(): void {
-  const isAuto = radioExecAuto.checked;
+  const isAuto = execMode === 'auto';
+  btnExecStep.classList.toggle('active', !isAuto);
+  btnExecAuto.classList.toggle('active', isAuto);
   stepControls.classList.toggle('hidden', isAuto);
   autoControls.classList.toggle('hidden', !isAuto);
+  execModeHint.textContent = isAuto
+    ? 'Rellena y pulsa Guardar en todos los alumnos marcados (pide confirmación previa).'
+    : 'Rellena la nota y tú pulsas Guardar en Séneca.';
   if (!isAuto) {
     batchConfirmBox.classList.add('hidden');
   }
@@ -123,46 +175,75 @@ function syncPrefsToInputs(): void {
   inputDecimals.value = String(prefs.maxDecimals);
 }
 
-function updateButtons(): void {
-  const readyForDryRun =
-    Boolean(currentSheet && currentSheet.rows.length > 0) &&
-    Boolean(currentScan && currentScan.slots.length > 0) &&
-    Boolean(selectStudentCol.value && selectGradeCol.value && selectTargetField.value);
-  btnDryRun.disabled = !readyForDryRun;
+function updateMappingSummary(): void {
+  const studentCol = selectStudentCol.value;
+  const gradeCol = selectGradeCol.value;
+  const targetField = selectTargetField.value;
+  const scaleText =
+    selectScaleMode.value === 'code'
+      ? 'Letras'
+      : `${inputMin.value || '1'}–${inputMax.value || '10'} (${inputDecimals.value || '2'} dec.)`;
 
-  const approved = getApprovedInstructions();
-  const hasApproved = approved.length > 0;
-  btnApplyStep.disabled = !hasApproved;
-  btnRequestAuto.disabled = !hasApproved;
+  if (studentCol && gradeCol && targetField) {
+    mappingSummary.textContent = `${studentCol} → ${gradeCol} · ${formatTargetFieldLabel(targetField)} · ${scaleText}`;
+  } else if (studentCol && gradeCol) {
+    mappingSummary.textContent = `${studentCol} → ${gradeCol} · ${scaleText}`;
+  } else {
+    mappingSummary.textContent = 'Ajustar columnas y tipo de nota';
+  }
+}
+
+function updateButtons(): void {
+  const marked = getMarkedInstructions();
+  const hasMarked = marked.length > 0;
+  btnApplyStep.disabled = !hasMarked || isApplying;
+  btnRequestAuto.disabled = !hasMarked || isApplying;
+  btnConfirmBatch.disabled = isApplying;
 
   const isModalMode =
     currentScan?.mode === 'seneca-modal' || currentScan?.mode === 'seneca-cuaderno';
 
-  if (hasApproved && isModalMode) {
-    if (stepCursor >= approved.length) {
-      btnApplyStep.textContent = `Completado (${approved.length}/${approved.length})`;
+  if (hasMarked && isModalMode) {
+    if (stepCursor >= marked.length) {
+      btnApplyStep.textContent = `Completado (${marked.length}/${marked.length})`;
       btnApplyStep.disabled = true;
     } else {
-      btnApplyStep.textContent = `Rellenar alumno ${stepCursor + 1}/${approved.length} (sin Guardar)`;
+      btnApplyStep.textContent = `Rellenar alumno ${stepCursor + 1}/${marked.length} (sin Guardar)`;
     }
     btnResetStep.classList.toggle('hidden', stepCursor === 0);
   } else {
-    btnApplyStep.textContent = 'Rellenar aprobados (sin Guardar)';
+    btnApplyStep.textContent = hasMarked
+      ? `Rellenar ${marked.length} marcados (sin Guardar)`
+      : 'Rellenar marcados (sin Guardar)';
     btnResetStep.classList.add('hidden');
   }
 }
 
-function populateSelect(select: HTMLSelectElement, options: string[], preferred?: string): void {
+function populateSelect(
+  select: HTMLSelectElement,
+  options: string[],
+  preferred?: string,
+  labelFormatter?: (opt: string) => string,
+): void {
+  const previous = select.value;
   select.innerHTML = '';
   for (const opt of options) {
     const el = document.createElement('option');
     el.value = opt;
-    el.textContent = opt;
+    el.textContent = labelFormatter ? labelFormatter(opt) : opt;
     select.appendChild(el);
   }
   if (preferred && options.includes(preferred)) {
     select.value = preferred;
+  } else if (previous && options.includes(previous)) {
+    select.value = previous;
   }
+}
+
+function hidePlanCards(): void {
+  previewCard.classList.add('hidden');
+  applyCard.classList.add('hidden');
+  batchConfirmBox.classList.add('hidden');
 }
 
 function clearSheetAndPlan(message: string): void {
@@ -174,32 +255,193 @@ function clearSheetAndPlan(message: string): void {
   selectStudentCol.innerHTML = '';
   selectGradeCol.innerHTML = '';
   previewTbody.innerHTML = '';
-  batchConfirmBox.classList.add('hidden');
+  mappingCard.classList.add('hidden');
+  hidePlanCards();
   summaryBadges.innerHTML = `
-    <span class="badge green">Verde: 0</span>
-    <span class="badge amber">Ámbar: 0</span>
-    <span class="badge red">Rojo: 0</span>
+    <span class="badge green">✓ Listos: 0</span>
+    <span class="badge red">⚠ Revisar: 0</span>
   `;
   fileStatus.textContent = message;
+  updateMappingSummary();
   updateButtons();
 }
 
-function loadBundledDemoCsv(): void {
-  const bytes = new TextEncoder().encode(fictionalCsvRaw);
-  currentSheet = parseSpreadsheetBuffer(bytes, 'alumnos_ficticios.csv');
-  isDemoSheetLoaded = true;
-  currentPlan = null;
+function applyRowFilter(): void {
+  const onlyIssues = chkOnlyIssues.checked;
+  const rows = previewTbody.querySelectorAll<HTMLTableRowElement>('tr');
+  rows.forEach((row) => {
+    const hide = onlyIssues && row.classList.contains('status-green');
+    row.classList.toggle('hidden', hide);
+  });
+}
+
+function renderPlan(plan: DryRunPlan): void {
   stepCursor = 0;
+  batchConfirmBox.classList.add('hidden');
+  previewCard.classList.remove('hidden');
+  applyCard.classList.remove('hidden');
 
-  const detected = detectDefaultColumns(currentSheet.headers);
-  populateSelect(selectStudentCol, currentSheet.headers, detected.studentColumn ?? undefined);
-  populateSelect(selectGradeCol, currentSheet.headers, detected.gradeColumns[0] ?? undefined);
+  const reviewCount = plan.summary.amber + plan.summary.red;
+  summaryBadges.innerHTML = `
+    <span class="badge green">✓ Listos: ${plan.summary.green}</span>
+    <span class="badge red">⚠ Revisar: ${reviewCount}</span>
+  `;
 
-  fileStatus.textContent = `CSV ficticio cargado por defecto: ${currentSheet.rows.length} alumnos ficticios en memoria.`;
+  previewTbody.innerHTML = '';
+  plan.entries.forEach((entry, index) => {
+    const tr = document.createElement('tr');
+    tr.className = entry.status === 'green' ? 'status-green' : 'status-red';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = entry.status === 'green' && entry.approved;
+    checkbox.disabled = entry.status !== 'green' || !entry.targetSlot;
+    checkbox.addEventListener('change', () => {
+      entry.approved = checkbox.checked;
+      stepCursor = 0;
+      batchConfirmBox.classList.add('hidden');
+      updateButtons();
+    });
+
+    const tdCheck = document.createElement('td');
+    tdCheck.className = entry.status === 'green' ? 'cell-ok' : '';
+    tdCheck.appendChild(checkbox);
+
+    const isDuplicate = entry.sourceRow.issues.includes('DUPLICATE_STUDENT');
+    const isEmptyGrade = entry.sourceRow.issues.includes('EMPTY_GRADE');
+    const isInvalidGrade = entry.sourceRow.issues.includes('INVALID_GRADE');
+    const hasGradeError = isEmptyGrade || isInvalidGrade;
+
+    const exactSlot =
+      entry.targetSlot ??
+      (entry.reason !== 'FUZZY_MATCH' && entry.candidates.length === 1
+        ? entry.candidates[0]!
+        : null);
+    const hasStudentMatch = Boolean(exactSlot);
+
+    const tdSource = document.createElement('td');
+    tdSource.textContent = isDuplicate
+      ? `${entry.sourceRow.rawName} (duplicado)`
+      : entry.sourceRow.rawName;
+    if (isDuplicate) {
+      tdSource.className = 'cell-error';
+      tdSource.title = 'Alumno repetido en tu archivo Excel/CSV';
+    } else if (!hasStudentMatch) {
+      tdSource.className = 'cell-error';
+      tdSource.title = formatStudentMismatchTooltip(entry);
+    } else {
+      tdSource.className = 'cell-ok';
+    }
+
+    const tdTarget = document.createElement('td');
+    tdTarget.textContent = exactSlot?.displayName ?? '—';
+    if (hasStudentMatch) {
+      tdTarget.className = 'cell-ok';
+    } else {
+      tdTarget.className = 'cell-error';
+      tdTarget.title = formatStudentMismatchTooltip(entry);
+    }
+
+    const tdGrade = document.createElement('td');
+    const gradeVal = isEmptyGrade
+      ? '(vacía)'
+      : (Object.values(entry.proposedValues)[0] ?? Object.values(entry.sourceRow.rawGrades)[0] ?? '');
+    tdGrade.textContent = gradeVal;
+    if (hasGradeError) {
+      tdGrade.className = 'cell-error';
+      tdGrade.title = isEmptyGrade
+        ? 'Celda de nota vacía en tu archivo'
+        : 'Nota fuera de rango o con formato no válido';
+    } else {
+      tdGrade.className = 'cell-ok';
+    }
+
+    tr.dataset.entryIndex = String(index);
+    tr.append(tdCheck, tdSource, tdTarget, tdGrade);
+    previewTbody.appendChild(tr);
+  });
+
+  applyRowFilter();
   updateButtons();
+}
+
+function buildScaleConfig(): GradeScaleConfig {
+  if (selectScaleMode.value === 'code') {
+    return { mode: 'code', allowedCodes: prefs.allowedCodes };
+  }
+  return {
+    mode: 'numeric',
+    min: Math.max(1, Number(inputMin.value || '1')),
+    max: Number(inputMax.value || '10'),
+    maxDecimals: Number(inputDecimals.value || '2'),
+    decimalSeparator: prefs.decimalSeparator,
+  };
+}
+
+function confirmResetIfMidStep(): boolean {
+  if (stepCursor === 0) return true;
+  return window.confirm(
+    `Ya has rellenado ${stepCursor} alumno(s) paso a paso. Cambiar este ajuste reiniciará el recorrido. ¿Continuar?`,
+  );
+}
+
+function recalculatePlan(): void {
+  updateMappingSummary();
+  batchConfirmBox.classList.add('hidden');
+
+  if (
+    !currentSheet ||
+    currentSheet.rows.length === 0 ||
+    !currentScan ||
+    currentScan.slots.length === 0 ||
+    !selectStudentCol.value ||
+    !selectGradeCol.value ||
+    !selectTargetField.value
+  ) {
+    currentPlan = null;
+    hidePlanCards();
+    updateButtons();
+    return;
+  }
+
+  prefs = {
+    ...prefs,
+    scaleMode: selectScaleMode.value === 'code' ? 'code' : 'numeric',
+    minGrade: Math.max(1, Number(inputMin.value || '1')),
+    maxGrade: Number(inputMax.value || '10'),
+    maxDecimals: Number(inputDecimals.value || '2'),
+    lastStudentColumn: selectStudentCol.value,
+    lastGradeColumn: selectGradeCol.value,
+  };
+  savePreferences(prefs);
+
+  const mapping: ColumnMapping = {
+    studentColumn: selectStudentCol.value,
+    gradeColumns: [
+      {
+        sourceColumn: selectGradeCol.value,
+        targetField: selectTargetField.value,
+        scale: buildScaleConfig(),
+      },
+    ],
+  };
+
+  const validated = validateSheetRows(currentSheet, mapping);
+  currentPlan = buildDryRunPlan(validated, currentScan.slots, mapping);
+  renderPlan(currentPlan);
+
+  if (isDemoSheetLoaded && !currentScan.isMockPage) {
+    applyStatus.textContent =
+      'Aviso: tienes la lista de ejemplo cargada sobre una página real. Activa Séneca Real y sube tu Excel/CSV.';
+  } else {
+    applyStatus.textContent = 'Revisa los alumnos marcados y pulsa para pasar las notas.';
+  }
 }
 
 async function getActiveTabId(): Promise<number> {
+  if (typeof chrome === 'undefined' || !chrome.tabs?.query) {
+    throw new Error('Abre la extensión desde Chrome para leer la pestaña activa.');
+  }
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) {
     throw new Error('No se encontró ninguna pestaña activa.');
@@ -231,140 +473,73 @@ async function ensureContentScriptAndSend<T>(tabId: number, payload: unknown): P
   return response.data;
 }
 
-function buildScaleConfig(): GradeScaleConfig {
-  if (selectScaleMode.value === 'code') {
-    return { mode: 'code', allowedCodes: prefs.allowedCodes };
-  }
-  return {
-    mode: 'numeric',
-    min: Number(inputMin.value || '0'),
-    max: Number(inputMax.value || '10'),
-    maxDecimals: Number(inputDecimals.value || '2'),
-    decimalSeparator: prefs.decimalSeparator,
-  };
-}
-
-function renderPlan(plan: DryRunPlan): void {
-  stepCursor = 0;
-  batchConfirmBox.classList.add('hidden');
-  summaryBadges.innerHTML = `
-    <span class="badge green">Verde: ${plan.summary.green}</span>
-    <span class="badge amber">Ámbar: ${plan.summary.amber}</span>
-    <span class="badge red">Rojo: ${plan.summary.red}</span>
-  `;
-
-  previewTbody.innerHTML = '';
-  plan.entries.forEach((entry, index) => {
-    const tr = document.createElement('tr');
-    tr.className = `status-${entry.status}`;
-
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.checked = entry.approved;
-    checkbox.disabled = entry.status === 'red' || (!entry.targetSlot && entry.candidates.length === 0);
-    checkbox.addEventListener('change', () => {
-      entry.approved = checkbox.checked;
-      stepCursor = 0;
-      updateButtons();
-    });
-
-    const tdCheck = document.createElement('td');
-    tdCheck.appendChild(checkbox);
-
-    const tdStatus = document.createElement('td');
-    tdStatus.textContent = entry.reason;
-
-    const tdSource = document.createElement('td');
-    tdSource.textContent = entry.sourceRow.rawName;
-
-    const tdTarget = document.createElement('td');
-    if (entry.status === 'amber' && entry.candidates.length > 0) {
-      const sel = document.createElement('select');
-      const blank = document.createElement('option');
-      blank.value = '';
-      blank.textContent = '-- Seleccionar alumno --';
-      sel.appendChild(blank);
-
-      for (const cand of entry.candidates) {
-        const opt = document.createElement('option');
-        opt.value = cand.slotId;
-        opt.textContent = `${cand.displayName} (#${cand.domRowIndex + 1})`;
-        sel.appendChild(opt);
-      }
-
-      sel.addEventListener('change', () => {
-        const chosen = entry.candidates.find((c) => c.slotId === sel.value) ?? null;
-        entry.targetSlot = chosen;
-        entry.approved = Boolean(chosen);
-        checkbox.checked = entry.approved;
-        checkbox.disabled = !chosen;
-        stepCursor = 0;
-        updateButtons();
-      });
-      tdTarget.appendChild(sel);
-    } else {
-      tdTarget.textContent = entry.targetSlot?.displayName ?? '—';
+async function scanActiveTab(opts: { silent?: boolean } = {}): Promise<void> {
+  const silent = Boolean(opts.silent);
+  try {
+    if (!silent) {
+      scanStatus.textContent = 'Leyendo pestaña...';
     }
+    const tabId = await getActiveTabId();
+    const scan = await ensureContentScriptAndSend<DomScanResult>(tabId, { type: 'SCAN_DOM' });
+    currentScan = scan;
+    scannedTabId = tabId;
 
-    const tdGrade = document.createElement('td');
-    const gradeVal =
-      Object.values(entry.proposedValues)[0] ?? Object.values(entry.sourceRow.rawGrades)[0] ?? '';
-    tdGrade.textContent = gradeVal;
+    if (scan.mode === 'unsupported' || scan.slots.length === 0) {
+      scanStatus.textContent = silent
+        ? 'Abre tu clase en Séneca y pulsa Actualizar.'
+        : 'No se detectaron alumnos en esta pestaña.';
+      if (!silent) {
+        diagnosticStatus.textContent = '';
+        domDiagnosticBox.classList.remove('hidden');
+      }
+      currentPlan = null;
+      hidePlanCards();
+    } else {
+      domDiagnosticBox.classList.add('hidden');
+      const modeLabel =
+        scan.mode === 'seneca-modal'
+          ? 'Cuaderno (ventana)'
+          : scan.mode === 'seneca-cuaderno'
+            ? 'Cuaderno'
+            : 'Evaluación';
+      scanStatus.textContent = `${modeLabel}: ${scan.slots.length} alumnos leídos.`;
+      populateSelect(selectTargetField, scan.availableFields, undefined, formatTargetFieldLabel);
 
-    tr.dataset.entryIndex = String(index);
-    tr.append(tdCheck, tdStatus, tdSource, tdTarget, tdGrade);
-    previewTbody.appendChild(tr);
-  });
-
-  updateButtons();
+      if (scan.availableFields.length > 1) {
+        mappingDetails.open = true;
+      }
+      recalculatePlan();
+    }
+    updateMappingSummary();
+    updateButtons();
+  } catch (err) {
+    if (silent) {
+      scanStatus.textContent = 'Abre tu clase en Séneca y pulsa Actualizar.';
+      return;
+    }
+    scanStatus.textContent = err instanceof Error ? err.message : 'No se pudo leer la pestaña.';
+  }
 }
 
-btnModeReal.addEventListener('click', () => {
-  if (prefs.targetMode === 'real') return;
-  realModeDisclaimer.classList.remove('hidden');
-});
+function loadBundledDemoCsv(): void {
+  const bytes = new TextEncoder().encode(fictionalCsvRaw);
+  currentSheet = parseSpreadsheetBuffer(bytes, 'alumnos_ficticios.csv');
+  isDemoSheetLoaded = true;
+  currentPlan = null;
+  stepCursor = 0;
 
-btnCancelReal.addEventListener('click', () => {
-  realModeDisclaimer.classList.add('hidden');
-});
+  const detected = detectDefaultColumns(currentSheet.headers);
+  populateSelect(selectStudentCol, currentSheet.headers, detected.studentColumn ?? undefined);
+  populateSelect(selectGradeCol, currentSheet.headers, detected.gradeColumns[0] ?? undefined);
 
-btnConfirmReal.addEventListener('click', () => {
-  realModeDisclaimer.classList.add('hidden');
-  prefs = { ...prefs, targetMode: 'real' };
-  savePreferences(prefs);
-  syncModeUi();
+  fileStatus.textContent = `Lista de ejemplo cargada: ${currentSheet.rows.length} alumnos ficticios.`;
+  mappingCard.classList.remove('hidden');
+  mappingDetails.open = !detected.studentColumn || detected.gradeColumns.length !== 1;
+  recalculatePlan();
+}
 
-  if (isDemoSheetLoaded) {
-    clearSheetAndPlan('Modo Séneca Real activo. Selecciona tu archivo .xlsx/.csv local.');
-  }
-});
-
-btnModeDummy.addEventListener('click', () => {
-  realModeDisclaimer.classList.add('hidden');
-  prefs = { ...prefs, targetMode: 'dummy' };
-  savePreferences(prefs);
-  syncModeUi();
-
-  if (!currentSheet) {
-    loadBundledDemoCsv();
-  }
-});
-
-btnOpenDummy.addEventListener('click', () => {
-  const url = chrome.runtime.getURL('demo/mock_seneca.html');
-  void chrome.tabs.create({ url });
-});
-
-btnLoadDemoCsv.addEventListener('click', () => {
-  loadBundledDemoCsv();
-});
-
-radioExecStep.addEventListener('change', syncExecModeUi);
-radioExecAuto.addEventListener('change', syncExecModeUi);
-
-fileInput.addEventListener('change', async () => {
-  const file = fileInput.files?.[0];
-  if (!file) return;
+async function handleUploadedFile(file: File): Promise<void> {
+  if (!confirmResetIfMidStep()) return;
 
   const buffer = await file.arrayBuffer();
   currentSheet = parseSpreadsheetBuffer(buffer, file.name);
@@ -384,35 +559,247 @@ fileInput.addEventListener('change', async () => {
     detected.gradeColumns[0] ?? prefs.lastGradeColumn,
   );
 
-  fileStatus.textContent = `${file.name}: ${currentSheet.rows.length} filas leídas en memoria.`;
-  updateButtons();
+  fileStatus.textContent = `${file.name}: ${currentSheet.rows.length} filas leídas en local.`;
+  mappingCard.classList.remove('hidden');
+  mappingDetails.open = !detected.studentColumn || detected.gradeColumns.length > 1;
+
+  if (!currentScan || currentScan.slots.length === 0) {
+    await scanActiveTab({ silent: true });
+  }
+  recalculatePlan();
+}
+
+function assertSafeToWrite(activeTabId: number): string | null {
+  if (!currentScan) return 'Primero actualiza la clase abierta en Séneca.';
+  if (isDemoSheetLoaded && !currentScan.isMockPage) {
+    return 'Bloqueado: tienes cargada la lista de ejemplo sobre una pestaña real. Activa Séneca Real y sube tu archivo.';
+  }
+  if (scannedTabId !== null && scannedTabId !== activeTabId) {
+    return 'Has cambiado de pestaña desde el último escaneo. Pulsa ↻ Actualizar antes de pasar las notas.';
+  }
+  return null;
+}
+
+async function ensureDemoTabOpenAndScan(): Promise<void> {
+  if (typeof chrome === 'undefined' || !chrome.tabs?.query || !chrome.runtime?.getURL) {
+    return;
+  }
+  try {
+    const demoUrl = chrome.runtime.getURL('demo/mock_seneca.html');
+    const existingTabs = await chrome.tabs.query({ url: demoUrl });
+    const existing = existingTabs[0];
+
+    if (existing?.id) {
+      await chrome.tabs.update(existing.id, { active: true });
+      await scanActiveTab({ silent: true });
+      return;
+    }
+
+    const created = await chrome.tabs.create({ url: demoUrl, active: true });
+    if (!created?.id) return;
+    const createdId = created.id;
+
+    await new Promise<void>((resolveWait) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        chrome.tabs.onUpdated.removeListener(onUpdated);
+        resolveWait();
+      };
+      const onUpdated = (tabId: number, info: { status?: string }) => {
+        if (tabId === createdId && info.status === 'complete') {
+          done();
+        }
+      };
+      chrome.tabs.onUpdated.addListener(onUpdated);
+      setTimeout(done, 1500);
+    });
+
+    await scanActiveTab({ silent: true });
+  } catch {
+    await scanActiveTab({ silent: true });
+  }
+}
+
+function clearTourHighlights(): void {
+  fileDropzone.classList.remove('tour-highlight');
+  mappingCard.classList.remove('tour-highlight');
+  previewCard.classList.remove('tour-highlight');
+  applyCard.classList.remove('tour-highlight');
+}
+
+function closeDemoTour(): void {
+  demoStep = 0;
+  clearTourHighlights();
+  mappingDetails.open = false;
+  demoTourCard.classList.add('hidden');
+  syncModeUi();
+  chkOnlyIssues.checked = false;
+  applyRowFilter();
+  execMode = 'step';
+  syncExecModeUi();
+}
+
+function renderDemoTourStep(step: 1 | 2 | 3 | 4): void {
+  demoStep = step;
+  clearTourHighlights();
+  demoTourCard.classList.remove('hidden');
+  syncModeUi();
+  demoTourStep.textContent = `Demo · Paso ${step}/4`;
+  btnDemoPrev.classList.toggle('hidden', step === 1);
+  btnDemoNext.classList.toggle('hidden', step === 4);
+  btnDemoRun.classList.toggle('hidden', step !== 4);
+  btnDemoRun.disabled = isApplying;
+
+  if (step === 1) {
+    mappingDetails.open = false;
+    chkOnlyIssues.checked = false;
+    applyRowFilter();
+    execMode = 'step';
+    syncExecModeUi();
+    fileDropzone.classList.add('tour-highlight');
+    fileDropzone.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    demoTourText.textContent =
+      '1. Archivo y clase en Séneca: elige o arrastra tu Excel (.xlsx) o CSV. La extensión lee la clase abierta en Séneca y cruza los alumnos al instante.';
+  } else if (step === 2) {
+    chkOnlyIssues.checked = false;
+    applyRowFilter();
+    execMode = 'step';
+    syncExecModeUi();
+    mappingCard.classList.remove('hidden');
+    mappingDetails.open = true;
+    mappingCard.classList.add('tour-highlight');
+    mappingCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    demoTourText.textContent =
+      '2. Revisar columnas: comprueba las columnas detectadas (Alumno, Nota, destino) y el tipo de nota (1–10 o letras). Si tu archivo tiene varias columnas de nota, puedes elegirla aquí.';
+  } else if (step === 3) {
+    mappingDetails.open = false;
+    chkOnlyIssues.checked = false;
+    applyRowFilter();
+    previewCard.classList.add('tour-highlight');
+    previewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    demoTourText.textContent =
+      '3. Revisar notas: las celdas en verde están listas y las rojas señalan incidencias (duplicado, nota vacía/fuera de rango o alumno sin coincidencia). Puedes marcar «Solo con aviso» para filtrarlas.';
+  } else {
+    mappingDetails.open = false;
+    chkOnlyIssues.checked = false;
+    applyRowFilter();
+    execMode = 'auto';
+    syncExecModeUi();
+    applyCard.classList.add('tour-highlight');
+    applyCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    demoTourText.textContent =
+      '4. Pasar notas a Séneca: elige «Uno a uno» o «Todas a la vez». Pulsa abajo para ver en directo cómo se rellenan y guardan solo los alumnos en verde sobre la tabla de ejemplo.';
+  }
+}
+
+async function startDemoTour(): Promise<void> {
+  realModeDisclaimer.classList.add('hidden');
+  prefs = { ...prefs, targetMode: 'dummy' };
+  savePreferences(prefs);
+  syncModeUi();
+  loadBundledDemoCsv();
+  await ensureDemoTabOpenAndScan();
+  renderDemoTourStep(1);
+}
+
+btnStartDemo.addEventListener('click', () => {
+  if (demoStep !== 0) {
+    closeDemoTour();
+    return;
+  }
+  void startDemoTour();
 });
 
-btnScan.addEventListener('click', async () => {
-  try {
-    scanStatus.textContent = 'Escaneando...';
-    const tabId = await getActiveTabId();
-    currentScan = await ensureContentScriptAndSend<DomScanResult>(tabId, { type: 'SCAN_DOM' });
+btnDemoClose.addEventListener('click', closeDemoTour);
 
-    if (currentScan.mode === 'unsupported' || currentScan.slots.length === 0) {
-      scanStatus.textContent = 'No se detectó tabla o modal de calificación en esta pestaña.';
-      diagnosticStatus.textContent = '';
-      domDiagnosticBox.classList.remove('hidden');
-    } else {
-      domDiagnosticBox.classList.add('hidden');
-      const modeLabel =
-        currentScan.mode === 'seneca-modal'
-          ? 'Modal Cuaderno'
-          : currentScan.mode === 'seneca-cuaderno'
-            ? 'Tabla Cuaderno'
-            : 'Tabla Evaluación';
-      scanStatus.textContent = `${modeLabel}: ${currentScan.slots.length} alumnos detectados.`;
-      populateSelect(selectTargetField, currentScan.availableFields);
+btnDemoPrev.addEventListener('click', () => {
+  if (demoStep === 2) renderDemoTourStep(1);
+  else if (demoStep === 3) renderDemoTourStep(2);
+  else if (demoStep === 4) renderDemoTourStep(3);
+});
+
+btnDemoNext.addEventListener('click', () => {
+  if (demoStep === 1) renderDemoTourStep(2);
+  else if (demoStep === 2) renderDemoTourStep(3);
+  else if (demoStep === 3) renderDemoTourStep(4);
+});
+
+btnDemoRun.addEventListener('click', async () => {
+  if (!currentPlan || isApplying) return;
+  isApplying = true;
+  btnDemoRun.disabled = true;
+  updateButtons();
+  try {
+    await ensureDemoTabOpenAndScan();
+    if (!currentScan?.isMockPage) {
+      demoTourText.textContent = 'La demo solo se ejecuta sobre la pestaña de ejemplo de Séneca.';
+      return;
     }
-    updateButtons();
+    const tabId = await getActiveTabId();
+    const report = await ensureContentScriptAndSend<FillReport>(tabId, {
+      type: 'APPLY_GRADES',
+      instructions: getAllTargetInstructions(),
+      autoSave: true,
+    });
+    demoStep = 0;
+    clearTourHighlights();
+    syncModeUi();
+    execMode = 'step';
+    syncExecModeUi();
+    demoTourStep.textContent = 'Demo completada · Modo Probar';
+    demoTourText.textContent = `¡Listo! Mira la tabla de ejemplo: se han rellenado y guardado ${report.filledCount} alumnos en verde, y los que tenían aviso (${report.skippedCount}) han quedado intactos. Ya estás en Probar; cuando quieras usar tus notas, pulsa «Séneca».`;
+    btnDemoPrev.classList.add('hidden');
+    btnDemoNext.classList.add('hidden');
+    btnDemoRun.classList.add('hidden');
   } catch (err) {
-    scanStatus.textContent = err instanceof Error ? err.message : 'Error al escanear.';
+    demoTourText.textContent =
+      err instanceof Error ? err.message : 'No se pudo ejecutar la demo en la pestaña de ejemplo.';
+  } finally {
+    isApplying = false;
+    btnDemoRun.disabled = false;
+    updateButtons();
   }
+});
+
+btnModeReal.addEventListener('click', () => {
+  if (demoStep !== 0) closeDemoTour();
+  if (prefs.targetMode === 'real') return;
+  realModeDisclaimer.classList.remove('hidden');
+});
+
+btnCancelReal.addEventListener('click', () => {
+  realModeDisclaimer.classList.add('hidden');
+});
+
+btnConfirmReal.addEventListener('click', () => {
+  realModeDisclaimer.classList.add('hidden');
+  prefs = { ...prefs, targetMode: 'real' };
+  savePreferences(prefs);
+  syncModeUi();
+
+  if (isDemoSheetLoaded) {
+    clearSheetAndPlan('Séneca Real activo. Elige o arrastra tu Excel (.xlsx) o CSV.');
+  }
+});
+
+btnModeDummy.addEventListener('click', () => {
+  if (demoStep !== 0) closeDemoTour();
+  realModeDisclaimer.classList.add('hidden');
+  prefs = { ...prefs, targetMode: 'dummy' };
+  savePreferences(prefs);
+  syncModeUi();
+
+  if (!currentSheet) {
+    loadBundledDemoCsv();
+  }
+  void ensureDemoTabOpenAndScan();
+});
+
+btnScan.addEventListener('click', () => {
+  if (!confirmResetIfMidStep()) return;
+  void scanActiveTab({ silent: false });
 });
 
 btnCopyDiagnostic.addEventListener('click', async () => {
@@ -424,66 +811,92 @@ btnCopyDiagnostic.addEventListener('click', async () => {
     });
     const serialized = JSON.stringify(diagnostic, null, 2);
     await navigator.clipboard.writeText(serialized);
-    diagnosticStatus.textContent = 'Esqueleto anónimo copiado (0 nombres ni notas).';
+    diagnosticStatus.textContent = 'Informe técnico copiado (0 datos personales).';
   } catch (err) {
     diagnosticStatus.textContent =
-      err instanceof Error ? err.message : 'No se pudo copiar el diagnóstico.';
+      err instanceof Error ? err.message : 'No se pudo copiar el informe.';
   }
 });
 
-selectScaleMode.addEventListener('change', () => {
-  prefs = { ...prefs, scaleMode: selectScaleMode.value === 'code' ? 'code' : 'numeric' };
-  savePreferences(prefs);
-  syncPrefsToInputs();
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files?.[0];
+  if (file) {
+    void handleUploadedFile(file);
+  }
 });
 
-btnDryRun.addEventListener('click', () => {
-  if (!currentSheet || !currentScan) return;
+fileDropzone.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  fileDropzone.classList.add('drag-over');
+});
 
-  prefs = {
-    ...prefs,
-    minGrade: Number(inputMin.value || '0'),
-    maxGrade: Number(inputMax.value || '10'),
-    maxDecimals: Number(inputDecimals.value || '2'),
-    lastStudentColumn: selectStudentCol.value,
-    lastGradeColumn: selectGradeCol.value,
-  };
-  savePreferences(prefs);
+fileDropzone.addEventListener('dragleave', () => {
+  fileDropzone.classList.remove('drag-over');
+});
 
-  const mapping: ColumnMapping = {
-    studentColumn: selectStudentCol.value,
-    gradeColumns: [
-      {
-        sourceColumn: selectGradeCol.value,
-        targetField: selectTargetField.value,
-        scale: buildScaleConfig(),
-      },
-    ],
-  };
+fileDropzone.addEventListener('drop', (event) => {
+  event.preventDefault();
+  fileDropzone.classList.remove('drag-over');
+  const file = event.dataTransfer?.files?.[0];
+  if (file) {
+    void handleUploadedFile(file);
+  }
+});
 
-  const validated = validateSheetRows(currentSheet, mapping);
-  currentPlan = buildDryRunPlan(validated, currentScan.slots, mapping);
-  renderPlan(currentPlan);
-  applyStatus.textContent = 'Vista previa lista. Elige Paso a paso o Automático.';
+function handleMappingControlChange(): void {
+  if (!confirmResetIfMidStep()) {
+    syncPrefsToInputs();
+    return;
+  }
+  numericOptions.classList.toggle('hidden', selectScaleMode.value !== 'numeric');
+  recalculatePlan();
+}
+
+selectStudentCol.addEventListener('change', handleMappingControlChange);
+selectGradeCol.addEventListener('change', handleMappingControlChange);
+selectTargetField.addEventListener('change', handleMappingControlChange);
+selectScaleMode.addEventListener('change', handleMappingControlChange);
+inputMin.addEventListener('change', handleMappingControlChange);
+inputMax.addEventListener('change', handleMappingControlChange);
+inputDecimals.addEventListener('change', handleMappingControlChange);
+
+chkOnlyIssues.addEventListener('change', applyRowFilter);
+
+btnExecStep.addEventListener('click', () => {
+  execMode = 'step';
+  syncExecModeUi();
+});
+
+btnExecAuto.addEventListener('click', () => {
+  execMode = 'auto';
+  syncExecModeUi();
 });
 
 btnResetStep.addEventListener('click', () => {
   stepCursor = 0;
-  applyStatus.textContent = 'Secuencia paso a paso reiniciada.';
+  applyStatus.textContent = 'Recorrido reiniciado.';
   updateButtons();
 });
 
 btnApplyStep.addEventListener('click', async () => {
-  if (!currentPlan || !currentScan) return;
+  if (!currentPlan || !currentScan || isApplying) return;
 
+  isApplying = true;
+  updateButtons();
   try {
     const tabId = await getActiveTabId();
+    const blockReason = assertSafeToWrite(tabId);
+    if (blockReason) {
+      applyStatus.textContent = blockReason;
+      return;
+    }
+
     const isModalMode =
       currentScan.mode === 'seneca-modal' || currentScan.mode === 'seneca-cuaderno';
 
     if (isModalMode) {
-      const approved = getApprovedInstructions();
-      const current = approved[stepCursor];
+      const marked = getMarkedInstructions();
+      const current = marked[stepCursor];
       if (!current) return;
 
       const res = await ensureContentScriptAndSend<{
@@ -497,14 +910,13 @@ btnApplyStep.addEventListener('click', async () => {
 
       if (res.filled) {
         stepCursor += 1;
-        applyStatus.textContent = `Alumno ${stepCursor}/${approved.length} rellenado. Revisa en Séneca, pulsa «Guardar y continuar» y luego avanza al siguiente.`;
-        if (stepCursor >= approved.length) {
+        applyStatus.textContent = `Alumno ${stepCursor}/${marked.length} rellenado. Revisa en Séneca, pulsa Guardar y continúa con el siguiente.`;
+        if (stepCursor >= marked.length) {
           maybeShowDonationPrompt();
         }
       } else {
-        applyStatus.textContent = 'No se pudo rellenar el alumno actual en el modal.';
+        applyStatus.textContent = 'No se pudo rellenar el alumno actual en la ventana.';
       }
-      updateButtons();
       return;
     }
 
@@ -514,23 +926,26 @@ btnApplyStep.addEventListener('click', async () => {
       autoSave: false,
     });
 
-    applyStatus.textContent = `Rellenados: ${report.filledCount} · Omitidos: ${report.skippedCount}. Recuerda pulsar Guardar manualmente.`;
+    applyStatus.textContent = `Rellenados: ${report.filledCount} · Omitidos: ${report.skippedCount}. Recuerda pulsar Guardar en Séneca.`;
     if (report.filledCount > 0) {
       maybeShowDonationPrompt();
     }
   } catch (err) {
     applyStatus.textContent = err instanceof Error ? err.message : 'Error al rellenar.';
+  } finally {
+    isApplying = false;
+    updateButtons();
   }
 });
 
 btnRequestAuto.addEventListener('click', () => {
   if (!currentPlan) return;
-  const approvedCount = getApprovedInstructions().length;
-  const omittedCount = currentPlan.summary.total - approvedCount;
-  const envLabel = prefs.targetMode === 'real' ? 'SÉNECA REAL' : 'Modo Prueba (Dummy)';
+  const markedCount = getMarkedInstructions().length;
+  const omittedCount = currentPlan.summary.total - markedCount;
+  const envLabel = prefs.targetMode === 'real' ? 'SÉNECA REAL' : 'Modo Prueba';
 
   backupStatus.textContent = '';
-  batchConfirmText.textContent = `Vas a rellenar y pulsar Guardar automáticamente para ${approvedCount} alumno(s) aprobado(s) en ${envLabel} (${omittedCount} omitido(s)). ¿Confirmar?`;
+  batchConfirmText.textContent = `Vas a rellenar y guardar automáticamente ${markedCount} alumno(s) marcado(s) en ${envLabel} (${omittedCount} sin marcar). ¿Confirmar?`;
   batchConfirmBox.classList.remove('hidden');
 });
 
@@ -555,24 +970,35 @@ btnCancelBatch.addEventListener('click', () => {
 });
 
 btnConfirmBatch.addEventListener('click', async () => {
-  if (!currentPlan) return;
+  if (!currentPlan || isApplying) return;
   batchConfirmBox.classList.add('hidden');
 
+  isApplying = true;
+  updateButtons();
   try {
-    applyStatus.textContent = 'Ejecutando lote automático…';
     const tabId = await getActiveTabId();
+    const blockReason = assertSafeToWrite(tabId);
+    if (blockReason) {
+      applyStatus.textContent = blockReason;
+      return;
+    }
+
+    applyStatus.textContent = 'Rellenando y guardando notas…';
     const report = await ensureContentScriptAndSend<FillReport>(tabId, {
       type: 'APPLY_GRADES',
       instructions: getAllTargetInstructions(),
       autoSave: true,
     });
 
-    applyStatus.textContent = `Lote completado: ${report.filledCount} rellenados, ${report.savedCount} guardados, ${report.skippedCount} omitidos.`;
+    applyStatus.textContent = `Listo: ${report.filledCount} rellenados, ${report.savedCount} guardados, ${report.skippedCount} omitidos.`;
     if (report.filledCount > 0) {
       maybeShowDonationPrompt();
     }
   } catch (err) {
-    applyStatus.textContent = err instanceof Error ? err.message : 'Error en lote automático.';
+    applyStatus.textContent = err instanceof Error ? err.message : 'Error al guardar las notas.';
+  } finally {
+    isApplying = false;
+    updateButtons();
   }
 });
 
@@ -596,7 +1022,11 @@ btnFeedbackClose.addEventListener('click', () => {
 
 syncPrefsToInputs();
 syncExecModeUi();
-if (prefs.targetMode === 'dummy') {
-  loadBundledDemoCsv();
-}
+updateMappingSummary();
 updateButtons();
+
+if (prefs.targetMode === 'dummy') {
+  void startDemoTour();
+} else {
+  void scanActiveTab({ silent: true });
+}

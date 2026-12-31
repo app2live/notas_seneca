@@ -6,6 +6,7 @@ describe('buildBackupCsv', () => {
   it('exports visible student names and current field values with UTF-8 BOM and RFC 4180 escaping', () => {
     const scan: DomScanResult = {
       mode: 'seneca-table',
+      isMockPage: false,
       activeModalStudentId: null,
       availableFields: ['eval1', 'codigo'],
       slots: [
@@ -48,6 +49,7 @@ describe('buildBackupCsv', () => {
   it('handles empty scan slots gracefully', () => {
     const scan: DomScanResult = {
       mode: 'unsupported',
+      isMockPage: false,
       activeModalStudentId: null,
       availableFields: [],
       slots: [],

@@ -4,7 +4,7 @@
     { id: 'stu-2', name: 'Morales Vega, Juan Carlos' },
     { id: 'stu-3', name: 'Pérez López, Ana' },
     { id: 'stu-4', name: 'Ruiz Sánchez, Alejandro' },
-    { id: 'stu-5', name: 'Ruiz Sánchez, Alejandro' },
+    { id: 'stu-5', name: 'Serrano Molina, David' },
     { id: 'stu-6', name: 'Fernández Gómez, Pablo Antonio' },
     { id: 'stu-7', name: 'Torres Blanco, Sofía' },
     { id: 'stu-8', name: 'Navarro Gil, Hugo' },

@@ -11,121 +11,138 @@
       <header class="panel-header">
         <div>
           <h1>Notas Séneca</h1>
-          <p class="subtitle">100 % local · Sin red · Control total del docente</p>
+          <p class="subtitle">100 % local · Sin red · Control del docente</p>
         </div>
-        <div class="mode-switch" role="group" aria-label="Modo de destino">
-          <button id="btn-mode-dummy" type="button" class="mode-btn active">Modo Prueba</button>
-          <button id="btn-mode-real" type="button" class="mode-btn">Séneca Real</button>
+        <div class="mode-switch" role="group" aria-label="Modo de uso">
+          <button id="btn-start-demo" type="button" class="mode-btn active">Demo</button>
+          <button id="btn-mode-dummy" type="button" class="mode-btn">Probar</button>
+          <button id="btn-mode-real" type="button" class="mode-btn">Séneca</button>
         </div>
       </header>
 
-      <div id="dummy-banner" class="banner">
-        <span>Modo prueba activo (CSV ficticio cargado).</span>
-        <div class="banner-actions">
-          <button id="btn-open-dummy" type="button" class="btn-link">Abrir tabla ficticia</button>
-          <button id="btn-load-demo-csv" type="button" class="btn-link">Recargar CSV ficticio</button>
+      <section id="demo-tour-card" class="demo-tour hidden" aria-live="polite">
+        <div class="demo-tour-head">
+          <span id="demo-tour-step" class="demo-step-badge">Demo · Paso 1/4</span>
+          <button id="btn-demo-close" type="button" class="btn-link-muted">Cerrar</button>
         </div>
-      </div>
+        <p id="demo-tour-text" class="demo-tour-text"></p>
+        <div class="demo-tour-actions">
+          <button id="btn-demo-prev" type="button" class="btn-secondary-sm hidden">Anterior</button>
+          <button id="btn-demo-next" type="button" class="btn-primary">Siguiente</button>
+          <button id="btn-demo-run" type="button" class="btn-primary hidden">
+            Ver volcado en el ejemplo
+          </button>
+        </div>
+      </section>
 
       <section id="real-mode-disclaimer" class="disclaimer hidden" role="alertdialog" aria-labelledby="disclaimer-title">
         <h2 id="disclaimer-title">Aviso antes de activar Séneca Real</h2>
         <ul>
-          <li>Vas a operar sobre la pestaña real de <strong>Séneca</strong> autenticada por ti.</li>
-          <li>Todo se procesa <strong>100 % en local en memoria</strong> (sin envíos externos ni guardado de datos de alumnos).</li>
-          <li>En modo <em>Paso a paso</em> nunca se pulsa Guardar; en modo <em>Automático</em> se requiere confirmación explícita previa.</li>
-          <li>El CSV ficticio de prueba se limpiará automáticamente al confirmar.</li>
+          <li>Vas a operar sobre la pestaña real de <strong>Séneca</strong> abierta por ti.</li>
+          <li>Tus archivos <strong>no salen de este ordenador ni se guardan</strong> en ningún sitio.</li>
+          <li>En modo <em>Uno a uno</em> nunca se pulsa Guardar; en <em>Todas a la vez</em> se pide confirmación previa.</li>
+          <li>La lista de ejemplo se limpiará automáticamente al confirmar.</li>
         </ul>
         <div class="disclaimer-actions">
-          <button id="btn-cancel-real" type="button" class="btn-secondary-sm">Seguir en Modo Prueba</button>
-          <button id="btn-confirm-real" type="button" class="btn-danger">Entendido, activar Séneca Real</button>
+          <button id="btn-cancel-real" type="button" class="btn-secondary-sm">Seguir probando</button>
+          <button id="btn-confirm-real" type="button" class="btn-danger">Activar Séneca Real</button>
         </div>
       </section>
 
       <section class="card">
-        <h2>1. Archivo local (.xlsx / .csv)</h2>
-        <input id="file-input" type="file" accept=".xlsx,.xls,.csv" />
-        <p id="file-status" class="muted">Ningún archivo cargado (los datos solo viven en memoria).</p>
-      </section>
+        <h2>1. Archivo y clase en Séneca</h2>
 
-      <section class="card">
-        <h2>2. Leer pestaña activa y mapear columnas</h2>
-        <div class="row-actions">
-          <button id="btn-scan" type="button" class="btn-primary">Escanear página actual</button>
-          <span id="scan-status" class="muted">Sin escanear</span>
+        <div class="seneca-bar">
+          <span id="scan-status" class="muted">Abre tu clase en Séneca y pulsa Actualizar.</span>
+          <button id="btn-scan" type="button" class="btn-secondary-sm">↻ Actualizar</button>
         </div>
 
         <div id="dom-diagnostic-box" class="diagnostic-box hidden" role="status">
           <p class="diagnostic-hint">
-            No se encontraron alumnos en esta pestaña. Abre la pantalla de <strong>Evaluación</strong>
-            o <strong>Cuaderno de clase</strong> en Séneca y vuelve a pulsar Escanear. Si Séneca ha
-            cambiado su diseño, puedes copiar un esqueleto DOM anónimo (sin nombres ni notas) para
+            No se encontraron alumnos en esta pestaña. Abre <strong>Evaluación</strong> o
+            <strong>Cuaderno de clase</strong> en Séneca y pulsa <em>Actualizar</em>. Si Séneca ha
+            cambiado su pantalla, puedes copiar un informe técnico sin datos de alumnos para
             reportarlo.
           </p>
           <div class="diagnostic-actions">
             <button id="btn-copy-diagnostic" type="button" class="btn-secondary-sm">
-              Copiar diagnóstico DOM anónimo
+              Copiar informe técnico (sin datos de alumnos)
             </button>
             <span id="diagnostic-status" class="muted"></span>
           </div>
         </div>
 
-        <div class="grid-2">
-          <label>
-            Columna Alumno
-            <select id="select-student-col"></select>
-          </label>
-          <label>
-            Columna Nota
-            <select id="select-grade-col"></select>
-          </label>
-          <label>
-            Campo destino en Séneca
-            <select id="select-target-field"></select>
-          </label>
-          <label>
-            Escala
-            <select id="select-scale-mode">
-              <option value="numeric">Numérica (0–10)</option>
-              <option value="code">Códigos (IN/SU/BI/NT/SB)</option>
-            </select>
-          </label>
-        </div>
-
-        <div id="numeric-options" class="grid-3">
-          <label>
-            Mín
-            <input id="input-min" type="number" step="1" value="0" />
-          </label>
-          <label>
-            Máx
-            <input id="input-max" type="number" step="1" value="10" />
-          </label>
-          <label>
-            Decimales
-            <input id="input-decimals" type="number" min="0" max="3" step="1" value="2" />
-          </label>
-        </div>
-
-        <button id="btn-dry-run" type="button" class="btn-secondary" disabled>
-          Calcular vista previa (Dry-Run)
-        </button>
+        <label id="file-dropzone" class="dropzone" for="file-input">
+          <span class="dropzone-title">Elige o arrastra tu Excel (.xlsx) o CSV</span>
+          <input id="file-input" type="file" accept=".xlsx,.xls,.csv" />
+        </label>
+        <p id="file-status" class="muted">Tus archivos no salen de este ordenador ni se guardan.</p>
       </section>
 
-      <section class="card">
-        <h2>3. Vista previa (Diff)</h2>
+      <section id="mapping-card" class="card hidden">
+        <h2>2. Revisar columnas</h2>
+        <details id="mapping-details" class="config-details">
+          <summary id="mapping-summary">Ajustar columnas y tipo de nota</summary>
+          <div class="config-body">
+            <div class="grid-2">
+              <label>
+                Columna Alumno
+                <select id="select-student-col"></select>
+              </label>
+              <label>
+                Columna Nota
+                <select id="select-grade-col"></select>
+              </label>
+              <label>
+                Dónde poner la nota
+                <select id="select-target-field"></select>
+              </label>
+              <label>
+                Tipo de nota
+                <select id="select-scale-mode">
+                  <option value="numeric">Número (1 a 10)</option>
+                  <option value="code">Letras (IN, SU, BI, NT, SB)</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="numeric-options" class="grid-3">
+              <label>
+                Mín
+                <input id="input-min" type="number" min="1" step="1" value="1" />
+              </label>
+              <label>
+                Máx
+                <input id="input-max" type="number" step="1" value="10" />
+              </label>
+              <label>
+                Decimales
+                <input id="input-decimals" type="number" min="0" max="3" step="1" value="2" />
+              </label>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section id="preview-card" class="card hidden">
+        <div class="card-head">
+          <h2>3. Revisar notas</h2>
+          <label class="filter-toggle">
+            <input id="chk-only-issues" type="checkbox" />
+            <span>Solo con aviso</span>
+          </label>
+        </div>
         <div id="summary-badges" class="badges">
-          <span class="badge green">Verde: 0</span>
-          <span class="badge amber">Ámbar: 0</span>
-          <span class="badge red">Rojo: 0</span>
+          <span class="badge green">✓ Listos: 0</span>
+          <span class="badge red">⚠ Revisar: 0</span>
         </div>
         <div class="table-wrap">
           <table id="preview-table">
             <thead>
               <tr>
                 <th>OK</th>
-                <th>Estado</th>
-                <th>Excel/CSV</th>
-                <th>Alumno en Séneca</th>
+                <th>Tu archivo</th>
+                <th>Séneca</th>
                 <th>Nota</th>
               </tr>
             </thead>
@@ -134,29 +151,28 @@
         </div>
       </section>
 
-      <section class="card footer-actions">
-        <h2>4. Volcado de notas</h2>
-        <div class="exec-mode-switch" role="radiogroup" aria-label="Modo de volcado">
-          <label class="radio-option">
-            <input id="radio-exec-step" type="radio" name="exec-mode" value="step" checked />
-            <span><strong>Paso a paso:</strong> rellena y tú pulsas Guardar (siguiente, siguiente…)</span>
-          </label>
-          <label class="radio-option">
-            <input id="radio-exec-auto" type="radio" name="exec-mode" value="auto" />
-            <span><strong>Automático:</strong> rellena y pulsa Guardar en todos los aprobados (previa confirmación)</span>
-          </label>
+      <section id="apply-card" class="card footer-actions hidden">
+        <div class="card-head">
+          <h2>4. Pasar notas a Séneca</h2>
+          <div class="mode-switch" role="group" aria-label="Cómo rellenar">
+            <button id="btn-exec-step" type="button" class="mode-btn active">Uno a uno</button>
+            <button id="btn-exec-auto" type="button" class="mode-btn">Todas a la vez</button>
+          </div>
         </div>
+        <p id="exec-mode-hint" class="muted hint-compact">
+          Rellena la nota y tú pulsas Guardar en Séneca.
+        </p>
 
         <div id="step-controls" class="action-row">
           <button id="btn-apply-step" type="button" class="btn-primary" disabled>
-            Rellenar siguiente aprobado (sin Guardar)
+            Rellenar marcados (sin Guardar)
           </button>
           <button id="btn-reset-step" type="button" class="btn-secondary-sm hidden">Reiniciar</button>
         </div>
 
         <div id="auto-controls" class="action-row hidden">
           <button id="btn-request-auto" type="button" class="btn-danger" disabled>
-            Rellenar y guardar aprobados automáticamente…
+            Rellenar y guardar marcados…
           </button>
         </div>
 
@@ -170,12 +186,12 @@
           </div>
           <div class="disclaimer-actions">
             <button id="btn-cancel-batch" type="button" class="btn-secondary-sm">Cancelar</button>
-            <button id="btn-confirm-batch" type="button" class="btn-danger">Confirmar y guardar lote</button>
+            <button id="btn-confirm-batch" type="button" class="btn-danger">Confirmar y guardar todas</button>
           </div>
         </div>
 
         <p id="apply-status" class="muted">
-          Calcula la vista previa para habilitar el volcado.
+          Revisa los alumnos marcados y pulsa para pasar las notas.
         </p>
       </section>
 

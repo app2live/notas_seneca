@@ -145,7 +145,7 @@ test('Zero outbound network requests when loading built dist/sidepanel/index.htm
 
     await page.goto(`${localOrigin}/sidepanel/index.html`, { waitUntil: 'networkidle' });
     await expect(page.locator('h1')).toHaveText('Notas Séneca');
-    await expect(page.locator('#file-status')).toContainText('CSV ficticio cargado');
+    await expect(page.locator('#file-status')).toContainText('Lista de ejemplo cargada');
     expect(externalRequests).toEqual([]);
   } finally {
     await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
