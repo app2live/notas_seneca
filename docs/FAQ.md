@@ -9,7 +9,7 @@ No tienes que fiarte solo de lo que dice la descripción. Puedes comprobarlo de 
 2. **Inspeccionando el código fuente:** el script [`scripts/checkNetworkIsolation.ts`](../scripts/checkNetworkIsolation.ts) verifica que no haya APIs de red (`fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`) ni permisos excesivos en [`public/manifest.json`](../public/manifest.json).
 3. **Con las DevTools de Chrome:** abre la pestaña **Red (Network)** mientras usas el panel y verás que la extensión no genera ninguna petición saliente.
 4. **Reporte de VirusTotal (releases):** cuando el repositorio publica una versión con el secreto `VIRUSTOTAL_API_KEY` configurado, el resumen del workflow incluye el enlace permanente SHA-256 al análisis del paquete `.zip`.
-   - Último análisis registrado (run `53005333172`): [Ver en VirusTotal (`0ea20131…`)](https://www.virustotal.com/gui/file/0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874).
+   - Último análisis registrado (`v0.2.0`, run `53030941840`): [Ver en VirusTotal (`79ec71dc…`)](https://www.virustotal.com/gui/file/79ec71dcf8d83ce993cb64eab0580dcbccb8d22b878a1389aaa7adb5d0c496b9).
    - Historial completo de ejecuciones: [GitHub Actions — Security & Privacy Check](https://github.com/app2live/notas_seneca/actions/workflows/security-check.yml).
    - *(El enlace «Verificar seguridad» del pie de la extensión apunta a esta página en lugar de al SHA-256 de su propio `.zip`, porque incrustar ese hash cambiaría el propio `.zip` y su SHA-256.)*
 

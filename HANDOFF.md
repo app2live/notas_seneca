@@ -6,8 +6,8 @@ _Last updated: 2026-12-31_
 - **GitHub repository:** `https://github.com/app2live/notas_seneca` (`PUBLIC`, branch `main`, HEAD `fa8d40f`).
 - **Git author identity:** `app2live <25272430+app2live@users.noreply.github.com>` (configured globally; all 5 commits rewritten and force-pushed cleanly).
 - **CI / Security workflow:** `.github/workflows/security-check.yml` active and green (`typecheck`, `check:network`, Vitest unit tests, `pnpm package`, Playwright E2E including `tests/e2e/networkIsolation.spec.ts`).
-- **VirusTotal integration:** Secret `VIRUSTOTAL_API_KEY` configured in GitHub Actions; latest `workflow_dispatch` run `53005333172` succeeded.
-  - Latest CI `.zip` report (SHA-256 `0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874`): `https://www.virustotal.com/gui/file/0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874`.
+- **VirusTotal integration:** Secret `VIRUSTOTAL_API_KEY` configured in GitHub Actions; latest tag `v0.2.0` run `53030941840` succeeded.
+  - Latest `v0.2.0` CI `.zip` report (SHA-256 `79ec71dcf8d83ce993cb64eab0580dcbccb8d22b878a1389aaa7adb5d0c496b9`): `https://www.virustotal.com/gui/file/79ec71dcf8d83ce993cb64eab0580dcbccb8d22b878a1389aaa7adb5d0c496b9`.
 - **Chrome Web Store:** **Submitted for review** on 2026-12-31 (typical review: 1–3 business days).
   - Extension ID: `mfcpahgjjmdecbabomcleolhkcfhmkpb`
   - Developer Console: `https://chrome.google.com/webstore/devconsole/1b4a3424-952d-4ec4-9a7d-c87c6703eaad/mfcpahgjjmdecbabomcleolhkcfhmkpb/edit`
