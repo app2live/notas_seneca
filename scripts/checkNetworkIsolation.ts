@@ -7,6 +7,7 @@ const scanExtensions = new Set(['.ts', '.js', '.mjs', '.html', '.css', '.json'])
 
 const ALLOWED_EXTERNAL_URLS = new Set<string>([
   'https://paypal.me/app2live/1',
+  'https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md',
 ]);
 
 const FORBIDDEN_PATTERNS: Array<{ name: string; regex: RegExp }> = [
