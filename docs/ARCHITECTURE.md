@@ -47,7 +47,7 @@
 3. **Auditoría estática automática en CI (`pnpm run check:network`)**:
    - Revisa todos los archivos de `src/` y `public/`, además de `public/manifest.json` y `dist/manifest.json` (cuando existe el build).
    - Falla si aparece `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon(`, `chrome.webRequest`, `chrome.cookies`, `chrome.history` o `import('http...')`.
-   - Verifica que no existan URLs externas distintas de las permitidas (`https://paypal.me/app2live/1` y `https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md`, ambos enlaces `<a href>` manuales).
+   - Verifica que no existan URLs externas distintas de las permitidas (`https://paypal.me/app2live`, `https://ko-fi.com/app2live`, `https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md`, `https://github.com/app2live/notas_seneca/issues/new/choose` y `https://chromewebstore.google.com/detail/mfcpahgjjmdecbabomcleolhkcfhmkpb/reviews`, todos enlaces `<a href>` manuales).
 4. **Test E2E de aislamiento de red (`tests/e2e/networkIsolation.spec.ts`)**:
    - Ejecuta con Playwright el flujo de escaneo, *dry-run* y volcado sobre la maqueta local (`public/demo/mock_seneca.html`, fuente única de verdad para el modo prueba y los tests E2E) y también carga `dist/sidepanel/index.html` interceptando todas las peticiones de red.
    - Verifica que se producen **`0` peticiones HTTP/HTTPS/WebSocket externas**.

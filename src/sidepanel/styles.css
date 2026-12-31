@@ -396,6 +396,21 @@ tr.status-red {
   gap: 8px;
 }
 
+.btn-kofi {
+  display: inline-block;
+  background: #ff5e5b;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 4px;
+}
+
+.btn-kofi:hover {
+  background: #e04c49;
+}
+
 .btn-paypal {
   display: inline-block;
   background: #0070ba;
@@ -433,6 +448,55 @@ tr.status-red {
   text-decoration: none;
 }
 
-.panel-footer a:hover {
+.panel-footer a:hover,
+.btn-footer-link:hover {
   text-decoration: underline;
+}
+
+.btn-footer-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--teal);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.feedback-card {
+  background: #f8fafc;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  color: var(--text);
+}
+
+.btn-primary-link,
+.btn-secondary-link {
+  display: inline-block;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 4px;
+}
+
+.btn-primary-link {
+  background: var(--teal);
+  color: #ffffff;
+}
+
+.btn-primary-link:hover {
+  background: var(--teal-dark);
+}
+
+.btn-secondary-link {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #94a3b8;
+}
+
+.btn-secondary-link:hover {
+  background: #f1f5f9;
 }

@@ -1,0 +1,46 @@
+name: Sugerencia o mejora (Feedback)
+description: Proponer una nueva función o mejora para Notas para Séneca.
+title: "[Sugerencia]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!CAUTION]
+        > **PRIVACIDAD (RGPD / LOPDGDD):**
+        > **NUNCA** adjuntes archivos Excel/CSV reales, nombres de alumnos, notas reales ni capturas de pantalla de Séneca con datos personales.
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: ¿Qué te gustaría mejorar o añadir?
+      description: Describe la idea o el problema del día a día que te ayudaría a resolver.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Pantalla o parte afectada
+      options:
+        - Cuaderno de clase
+        - Tabla de Evaluación
+        - Lectura de Excel / CSV y escalas de notas
+        - Emparejamiento de nombres / Vista previa
+        - Otro
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Ejemplo ficticio (opcional)
+      description: Si ayuda a entenderlo, añade un ejemplo inventado (sin datos reales).
+
+  - type: checkboxes
+    id: privacy_confirm
+    attributes:
+      label: Confirmación de privacidad (obligatoria)
+      options:
+        - label: Confirmo que esta sugerencia NO contiene nombres de alumnos, notas reales ni capturas con datos personales.
+          required: true

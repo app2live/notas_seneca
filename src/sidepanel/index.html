@@ -180,25 +180,62 @@
       </section>
 
       <aside id="donation-prompt" class="donation-card hidden" aria-label="Apoyo voluntario">
-        <p class="donation-title">¡Listo! ¿Te ha ahorrado tiempo?</p>
+        <p class="donation-title">¿Te he devuelto el tiempo para tomar un café?</p>
         <p class="donation-copy">
-          Esta extensión es <strong>gratis y 100 % local</strong>. Si te resulta útil, puedes
-          enviar <strong>1 €</strong> por PayPal a <strong>app2live</strong>.
+          Esta extensión es <strong>gratis y 100 % local</strong>. ¿Me invitas a uno?
         </p>
         <div class="donation-actions">
           <a
-            id="link-donation-prompt"
-            class="btn-paypal"
-            href="https://paypal.me/app2live/1"
+            id="link-kofi-prompt"
+            class="btn-kofi"
+            href="https://ko-fi.com/app2live"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Invitar 1 € por PayPal
+            Invitar en Ko-fi
+          </a>
+          <a
+            id="link-donation-prompt"
+            class="btn-paypal"
+            href="https://paypal.me/app2live"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Invitar por PayPal
           </a>
           <button id="btn-donation-later" type="button" class="btn-secondary-sm">Ahora no</button>
           <button id="btn-donation-dismiss" type="button" class="btn-link-muted">
             No volver a mostrar
           </button>
+        </div>
+      </aside>
+
+      <aside id="feedback-prompt" class="feedback-card hidden" aria-label="Enviar sugerencia o feedback">
+        <p class="donation-title">¿Cómo prefieres enviar tu sugerencia?</p>
+        <p class="donation-copy">
+          Elige si prefieres dejar una valoración pública en la tienda o escribir directamente al
+          desarrollador (sin enviar datos de alumnos).
+        </p>
+        <div class="donation-actions">
+          <a
+            id="link-feedback-cws"
+            class="btn-primary-link"
+            href="https://chromewebstore.google.com/detail/mfcpahgjjmdecbabomcleolhkcfhmkpb/reviews"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Chrome Web Store
+          </a>
+          <a
+            id="link-feedback-github"
+            class="btn-secondary-link"
+            href="https://github.com/app2live/notas_seneca/issues/new/choose"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Directo al desarrollador (GitHub)
+          </a>
+          <button id="btn-feedback-close" type="button" class="btn-link-muted">Cerrar</button>
         </div>
       </aside>
 
@@ -213,13 +250,24 @@
           Verificar seguridad
         </a>
         <span>·</span>
+        <button id="btn-open-feedback" type="button" class="btn-footer-link">Feedback</button>
+        <span>·</span>
         <a
-          id="link-donation-footer"
-          href="https://paypal.me/app2live/1"
+          id="link-kofi-footer"
+          href="https://ko-fi.com/app2live"
           target="_blank"
           rel="noopener noreferrer"
         >
-          Invítame a 1 € (PayPal)
+          Ko-fi
+        </a>
+        <span>·</span>
+        <a
+          id="link-donation-footer"
+          href="https://paypal.me/app2live"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          PayPal
         </a>
       </footer>
     </main>

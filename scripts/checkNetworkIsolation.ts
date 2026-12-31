@@ -6,8 +6,11 @@ const scanDirs = [resolve(rootDir, 'src'), resolve(rootDir, 'public')];
 const scanExtensions = new Set(['.ts', '.js', '.mjs', '.html', '.css', '.json']);
 
 const ALLOWED_EXTERNAL_URLS = new Set<string>([
-  'https://paypal.me/app2live/1',
+  'https://paypal.me/app2live',
+  'https://ko-fi.com/app2live',
   'https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md',
+  'https://github.com/app2live/notas_seneca/issues/new/choose',
+  'https://chromewebstore.google.com/detail/mfcpahgjjmdecbabomcleolhkcfhmkpb/reviews',
 ]);
 
 const FORBIDDEN_PATTERNS: Array<{ name: string; regex: RegExp }> = [

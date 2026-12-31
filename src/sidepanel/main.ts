@@ -63,6 +63,9 @@ const applyStatus = document.getElementById('apply-status') as HTMLParagraphElem
 const donationPrompt = document.getElementById('donation-prompt') as HTMLElement;
 const btnDonationLater = document.getElementById('btn-donation-later') as HTMLButtonElement;
 const btnDonationDismiss = document.getElementById('btn-donation-dismiss') as HTMLButtonElement;
+const feedbackPrompt = document.getElementById('feedback-prompt') as HTMLElement;
+const btnOpenFeedback = document.getElementById('btn-open-feedback') as HTMLButtonElement;
+const btnFeedbackClose = document.getElementById('btn-feedback-close') as HTMLButtonElement;
 
 function maybeShowDonationPrompt(): void {
   if (prefs.targetMode === 'real' && !prefs.donationPromptDismissed) {
@@ -581,6 +584,14 @@ btnDonationDismiss.addEventListener('click', () => {
   prefs = { ...prefs, donationPromptDismissed: true };
   savePreferences(prefs);
   donationPrompt.classList.add('hidden');
+});
+
+btnOpenFeedback.addEventListener('click', () => {
+  feedbackPrompt.classList.toggle('hidden');
+});
+
+btnFeedbackClose.addEventListener('click', () => {
+  feedbackPrompt.classList.add('hidden');
 });
 
 syncPrefsToInputs();

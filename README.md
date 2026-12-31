@@ -9,7 +9,7 @@ Extensión de Chrome (Manifest V3) **100 % local y gratuita** para previsualizar
 ## Documentación de privacidad y arquitectura
 
 - [Arquitectura y aislamiento de red](docs/ARCHITECTURE.md) — cómo funciona, capas de seguridad y qué cubre cada comprobación.
-- [Preguntas frecuentes (FAQ)](docs/FAQ.md) — cómo verificar que no hay llamadas externas, por qué aparece `paypal.me` y qué ocurre con `xlsx`.
+- [Preguntas frecuentes (FAQ)](docs/FAQ.md) — cómo verificar que no hay llamadas externas, por qué aparecen `ko-fi.com` y `paypal.me` y qué ocurre con `xlsx`.
 - [Política de privacidad](PRIVACY.md) — resumen de tratamiento de datos y permisos MV3.
 
 ## Verificación automática (CI y VirusTotal)
