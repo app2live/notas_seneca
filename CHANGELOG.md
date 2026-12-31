@@ -3,19 +3,23 @@
 Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado semántico.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-31
 
 ### Added
-- Diagnóstico DOM anónimo (`buildAnonymousDomDiagnostic`): cuando el escaneo detecta `0` alumnos, el panel ofrece una pista contextual y un botón para copiar el esqueleto de etiquetas/`id`/`class` sin nombres ni notas (0 PII) para reportar cambios de Séneca.
-- Copia de seguridad CSV local opcional antes de ejecutar el volcado automático en lote (`buildBackupCsv`), descargada 100 % en local sin red.
-- Licencia MIT (`LICENSE`), plantillas de issues con advertencia estricta de privacidad (`.github/ISSUE_TEMPLATE/`), `CHANGELOG.md` y `.github/dependabot.yml`.
-- Scripts de generación de assets para Chrome Web Store promovidos a `scripts/generateScreenshots.ts` y `scripts/generatePromoTile.ts`.
+- Flujo reactivo simplificado en 4 pasos (`1. Archivo y clase en Séneca` → `2. Revisar columnas` → `3. Revisar notas` → `4. Pasar notas a Séneca`) con *drag & drop*, auto-escaneo silencioso y recálculo inmediato al subir el archivo o ajustar columnas/escala.
+- Demo interactiva guiada en 4 pasos (por defecto en primer uso, con transición automática a *Probar* y volcado en directo sobre la maqueta ficticia).
+- Tabla de revisión simplificada a 4 columnas con resaltado por celda (verde/rojo, `(duplicado)` y `(vacía)`) y filtro *Solo con aviso*.
+- Diagnóstico DOM anónimo (`buildAnonymousDomDiagnostic`, 0 PII) y copia CSV local opcional antes del volcado automático (`buildBackupCsv`).
+- Guardarraíles de seguridad `isMockPage` (bloquea datos de ejemplo sobre Séneca real), `scannedTabId` y bloqueo anti doble clic.
+- Apoyo voluntario en Ko-fi (`ko-fi.com/app2live`) y PayPal (`paypal.me/app2live`), selector rápido de Feedback (Chrome Web Store / GitHub) y plantilla de sugerencias (`feature_request.yml`).
+- Licencia MIT (`LICENSE`), plantillas de issues con aviso RGPD (`.github/ISSUE_TEMPLATE/`), `CHANGELOG.md`, `.github/dependabot.yml` y scripts de assets (`scripts/generateScreenshots.ts`, `scripts/generatePromoTile.ts`).
 
 ### Changed
-- `scripts/checkNetworkIsolation.ts` audita ahora también `dist/manifest.json` cuando existe el build.
-- `tests/e2e/networkIsolation.spec.ts` verifica además `0` peticiones salientes al cargar `dist/sidepanel/index.html`.
-- Consolidada `public/demo/mock_seneca.html` (+ `mock_seneca.js`) como fuente única de la maqueta para tests E2E y capturas.
-- Actualizadas las acciones de GitHub Actions en `.github/workflows/security-check.yml`.
+- Mínimo de nota por defecto fijado en `1` (acorde a la escala 1–10 de Séneca).
+- Eliminado el alumno duplicado en la maqueta de Séneca (manteniendo el duplicado en el CSV ficticio) y ocultado el log técnico de eventos en la vista demo.
+- `scripts/checkNetworkIsolation.ts` audita ahora también `dist/manifest.json`; `tests/e2e/networkIsolation.spec.ts` verifica `0` peticiones salientes al cargar `dist/sidepanel/index.html`.
+- Consolidada `public/demo/mock_seneca.html` (+ `mock_seneca.js`) como fuente única de la maqueta para E2E y capturas.
+- Modernizadas las acciones de GitHub Actions en `.github/workflows/security-check.yml`.
 
 ## [0.1.0] - 2026-12-31
 

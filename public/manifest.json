@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Notas para Séneca (Local, no oficial)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Asistente 100 % local y no oficial para previsualizar y volcar notas desde Excel/CSV a Séneca sin enviar datos fuera del navegador.",
   "permissions": ["sidePanel", "activeTab", "scripting"],
   "action": {
