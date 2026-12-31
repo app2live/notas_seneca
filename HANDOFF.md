@@ -3,7 +3,7 @@
 _Last updated: 2026-12-31_
 
 ## Current Status
-- **GitHub repository:** `https://github.com/app2live/notas_seneca` (`PUBLIC`, branch `main`, HEAD `fa8d40f`).
+- **GitHub repository:** `https://github.com/app2live/notas_seneca` (`PUBLIC`, branch `main`, latest tag `v0.2.0`).
 - **Git author identity:** `app2live <25272430+app2live@users.noreply.github.com>` (configured globally; all 5 commits rewritten and force-pushed cleanly).
 - **CI / Security workflow:** `.github/workflows/security-check.yml` active and green (`typecheck`, `check:network`, Vitest unit tests, `pnpm package`, Playwright E2E including `tests/e2e/networkIsolation.spec.ts`).
 - **VirusTotal integration:** Secret `VIRUSTOTAL_API_KEY` configured in GitHub Actions; latest tag `v0.2.0` run `53030941840` succeeded.
@@ -20,7 +20,7 @@ _Last updated: 2026-12-31_
 1. Add Chrome Web Store listing link to `README.md` (and GitHub repository homepage URL).
 2. Add **CRX Viewer** (`https://robwu.nl/crxviewer/`) and **CRXcavator** (`https://crxcavator.io/`) links for ID `mfcpahgjjmdecbabomcleolhkcfhmkpb` to `docs/FAQ.md`.
 3. Optionally refine the long Store Listing description in CWS (`Fiche Store`) with natural teacher search phrases (*subir/volcar notas a Séneca*, *pasar calificaciones de Excel o CSV a Séneca*, *cuaderno de clase y evaluación en Andalucía*) without keyword stuffing or implying official Junta de Andalucía affiliation.
-4. Once `v0.1.0` is approved, consider cutting `v0.2.0` to publish the P1 UX features (anonymous DOM diagnostic helper + optional local CSV backup before batch auto-save) to Chrome Web Store.
+4. Once `v0.1.0` is approved, upload `release/notas-seneca-v0.2.0.zip` to Chrome Web Store (includes the 4-step reactive UX, guided interactive demo, per-cell highlighting, `minGrade = 1`, Ko-fi + PayPal coffee copy, Feedback selector, anonymous DOM diagnostic, and optional local CSV backup).
 
 ## Completed Next-Steps Plan (2026-12-31)
 - **P0 — Quick Wins & Trust Hygiene:**

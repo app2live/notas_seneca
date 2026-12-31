@@ -9,8 +9,9 @@ Extensión de Chrome (Manifest V3) **100 % local y gratuita** para previsualizar
 ## Documentación de privacidad y arquitectura
 
 - [Arquitectura y aislamiento de red](docs/ARCHITECTURE.md) — cómo funciona, capas de seguridad y qué cubre cada comprobación.
-- [Preguntas frecuentes (FAQ)](docs/FAQ.md) — cómo verificar que no hay llamadas externas, por qué aparecen `ko-fi.com` y `paypal.me` y qué ocurre con `xlsx`.
+- [Preguntas frecuentes (FAQ)](docs/FAQ.md) — cómo verificar que no hay llamadas externas, enlaces externos permitidos y qué ocurre con `xlsx`.
 - [Política de privacidad](PRIVACY.md) — resumen de tratamiento de datos y permisos MV3.
+- [Historial de cambios](CHANGELOG.md) y [Licencia MIT](LICENSE).
 
 ## Verificación automática (CI y VirusTotal)
 
@@ -30,11 +31,10 @@ Cada push y pull request a `main` ejecuta [Security & Privacy Check](https://git
 ```bash
 pnpm install --frozen-lockfile
 pnpm typecheck
-pnpm run check:network
 pnpm test
-pnpm build
-pnpm test:e2e
 pnpm package
+pnpm run check:network
+pnpm test:e2e
 ```
 
 El paquete generado se guarda en `release/notas-seneca-v<versión>.zip`.

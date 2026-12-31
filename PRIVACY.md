@@ -1,6 +1,6 @@
 # Privacy Policy — Notas para Séneca (Local, no oficial)
 
-_Last updated: 2026-12-30_
+_Last updated: 2026-12-31_
 
 ## Summary
 **Notas para Séneca (Local, no oficial)** processes all spreadsheet and grading data **100 % locally inside your browser**. It does **not** collect, transmit, store remotely, sell, or share any personal data.
@@ -10,6 +10,7 @@ _Last updated: 2026-12-30_
 - **Active tab DOM:** Read and updated strictly on demand when you click the corresponding action button in the Side Panel.
 - **Credentials & cookies:** Never accessed, read, or stored.
 - **Local preferences (`localStorage`):** Only stores non-personal UI settings (selected mode `dummy`/`real`, grading scale, min/max, decimal places, and last mapped header labels). No student names or grades are ever persisted.
+- **Optional local CSV backup & anonymous DOM diagnostic:** Before batch auto-save, you may optionally download a local CSV snapshot of visible grades directly from browser memory (`Blob`, zero network). If a Séneca view is not detected, the optional diagnostic helper copies only structural HTML tags/IDs/classes with zero student names or grades.
 
 ## Network Access & Permissions
 - Content Security Policy enforces `connect-src 'none'`, blocking outbound network requests from extension pages.

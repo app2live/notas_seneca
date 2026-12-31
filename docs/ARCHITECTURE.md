@@ -20,7 +20,7 @@
   ┌─────────────────────────────┐
   │  Pestaña activa de Séneca   │  Adaptador DOM inyectado
   │  - Lee celdas visibles      │  bajo demanda (activeTab).
-  │  - Rellena campos aprobados │  Sin cookies ni credenciales.
+  │  - Rellena campos marcados  │  Sin cookies ni credenciales.
   └─────────────────────────────┘
 ```
 
@@ -29,9 +29,9 @@
 | Componente | Ruta | Función |
 |---|---|---|
 | Manifiesto MV3 | `public/manifest.json` | Permisos mínimos (`sidePanel`, `activeTab`, `scripting`) y CSP `connect-src 'none'`. |
-| Panel lateral | `src/sidepanel/` | Interfaz local para cargar Excel/CSV, mapear columnas, revisar el *diff* y lanzar el volcado. |
-| Núcleo puro | `src/core/` | Parser (SheetJS), normalización de nombres, validación de escalas y motor de emparejamiento (*dry-run*). |
-| Adaptador DOM | `src/adapters/senecaDomAdapter.ts` | Detecta tablas de *Evaluación* y *Cuaderno*, lee los alumnos visibles y rellena únicamente los campos aprobados. |
+| Panel lateral | `src/sidepanel/` | Interfaz local en 4 pasos (con demo guiada interactiva) para cargar Excel/CSV, revisar columnas, validar celdas y pasar notas. |
+| Núcleo puro | `src/core/` | Parser (SheetJS), normalización de nombres, validación de escalas (`1–10` / letras), motor de emparejamiento y copia CSV local (`backup.ts`). |
+| Adaptador DOM | `src/adapters/senecaDomAdapter.ts` | Detecta tablas de *Evaluación* y *Cuaderno*, genera diagnóstico DOM anónimo (0 PII) y rellena únicamente los campos marcados. |
 | Script de red | `scripts/checkNetworkIsolation.ts` | Auditoría estática automática que verifica ausencia de APIs de red y URLs no autorizadas. |
 
 ## Capas de seguridad y qué cubre cada una

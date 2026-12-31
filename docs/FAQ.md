@@ -13,8 +13,8 @@ No tienes que fiarte solo de lo que dice la descripción. Puedes comprobarlo de 
    - Historial completo de ejecuciones: [GitHub Actions — Security & Privacy Check](https://github.com/app2live/notas_seneca/actions/workflows/security-check.yml).
    - *(El enlace «Verificar seguridad» del pie de la extensión apunta a esta página en lugar de al SHA-256 de su propio `.zip`, porque incrustar ese hash cambiaría el propio `.zip` y su SHA-256.)*
 
-## ¿Por qué aparecen URLs de `ko-fi.com` y `paypal.me` en el código?
-Son únicamente enlaces HTML estándar (`<a href="https://ko-fi.com/app2live" ...>` y `<a href="https://paypal.me/app2live" ...>`) para apoyo voluntario. Solo se abren si haces clic en ellos; nunca generan tráfico automático ni envían datos de tu sesión o de tu Excel.
+## ¿Por qué aparecen URLs externas (`ko-fi.com`, `paypal.me`, GitHub o Chrome Web Store) en el código?
+Son únicamente enlaces HTML estándar (`<a href="..." target="_blank" rel="noopener noreferrer">`) para apoyo voluntario (`ko-fi.com/app2live` y `paypal.me/app2live`), verificación de seguridad (esta FAQ) y envío de feedback (reseñas de Chrome Web Store o GitHub Issues). Solo se abren si haces clic en ellos; nunca generan tráfico automático ni envían datos de tu sesión o de tu Excel.
 
 ## ¿Por qué un escáner automático puede mencionar `fetch` dentro de `dist/`?
 La librería **SheetJS (`xlsx`)** se empaqueta en el bundle compilado (`dist/`) e incluye comprobaciones internas de entorno (por ejemplo para Node o navegador) que no se usan en la extensión. El escaneo estricto se realiza sobre nuestro código en `src/` y `public/`, y además el test E2E de Playwright comprueba en ejecución real que hay **0 peticiones externas**.
