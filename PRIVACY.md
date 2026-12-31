@@ -14,6 +14,7 @@ _Last updated: 2026-12-30_
 ## Network Access & Permissions
 - Content Security Policy enforces `connect-src 'none'`, blocking outbound network requests from extension pages.
 - No analytics, telemetry, remote APIs, or third-party servers are used.
+- Automated verification runs in GitHub Actions (`pnpm run check:network` + Playwright network-isolation E2E test). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/FAQ.md](docs/FAQ.md) for details and how to verify locally.
 - Minimal Manifest V3 permissions:
   - `sidePanel`: renders the local assistant UI.
   - `activeTab`: grants temporary access solely to the current tab when invoked by the user.

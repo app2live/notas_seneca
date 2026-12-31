@@ -1,0 +1,137 @@
+name: Security & Privacy Check
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Static, Unit, Build & E2E Network Isolation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Network isolation static audit
+        run: pnpm run check:network
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build and package extension
+        run: pnpm package
+
+      - name: Install Chrome for Playwright
+        run: pnpm exec playwright install chrome
+
+      - name: E2E tests (including zero outbound requests)
+        run: pnpm test:e2e
+
+      - name: Upload extension release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: notas-seneca-release-zip
+          path: release/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  virustotal:
+    name: Optional VirusTotal Scan (API v3)
+    needs: verify
+    if: >-
+      github.event_name == 'release' ||
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      VT_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+    steps:
+      - name: Download release zip artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: notas-seneca-release-zip
+          path: release
+
+      - name: Submit zip to VirusTotal (if API key configured)
+        run: |
+          set -euo pipefail
+
+          ZIP_FILE="$(ls release/*.zip | head -n 1)"
+          SHA256="$(sha256sum "$ZIP_FILE" | awk '{print $1}')"
+          REPORT_URL="https://www.virustotal.com/gui/file/${SHA256}"
+
+          if [ -z "${VT_API_KEY}" ]; then
+            {
+              echo "### VirusTotal Scan — Skipped"
+              echo "Secret \`VIRUSTOTAL_API_KEY\` is not configured in this repository."
+              echo "- Artifact: \`${ZIP_FILE}\`"
+              echo "- SHA-256: \`${SHA256}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          SIZE_BYTES="$(stat -c%s "$ZIP_FILE")"
+          if [ "$SIZE_BYTES" -gt 33554432 ]; then
+            echo "File exceeds VirusTotal standard 32 MB upload limit (${SIZE_BYTES} bytes)."
+            exit 1
+          fi
+
+          # Check if this exact SHA-256 already has a report to save free-tier quota
+          STATUS_CODE="$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "x-apikey: ${VT_API_KEY}" \
+            "https://www.virustotal.com/api/v3/files/${SHA256}")"
+
+          if [ "$STATUS_CODE" = "200" ]; then
+            {
+              echo "### VirusTotal Scan — Existing Report Found"
+              echo "- Artifact: \`${ZIP_FILE}\`"
+              echo "- SHA-256: \`${SHA256}\`"
+              echo "- Report: [View on VirusTotal](${REPORT_URL})"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          UPLOAD_RESPONSE="$(curl -sS -w '\n%{http_code}' \
+            -X POST "https://www.virustotal.com/api/v3/files" \
+            -H "x-apikey: ${VT_API_KEY}" \
+            -F "file=@${ZIP_FILE}")"
+
+          UPLOAD_HTTP="$(echo "$UPLOAD_RESPONSE" | tail -n 1)"
+          if [ "$UPLOAD_HTTP" -lt 200 ] || [ "$UPLOAD_HTTP" -ge 300 ]; then
+            echo "VirusTotal upload failed with HTTP ${UPLOAD_HTTP}."
+            echo "$UPLOAD_RESPONSE" | sed '$d'
+            exit 1
+          fi
+
+          {
+            echo "### VirusTotal Scan — Uploaded"
+            echo "- Artifact: \`${ZIP_FILE}\`"
+            echo "- SHA-256: \`${SHA256}\`"
+            echo "- Report (available once analysis finishes): [View on VirusTotal](${REPORT_URL})"
+          } >> "$GITHUB_STEP_SUMMARY"
