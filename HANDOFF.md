@@ -6,9 +6,8 @@ _Last updated: 2026-12-31_
 - **GitHub repository:** `https://github.com/app2live/notas_seneca` (`PUBLIC`, branch `main`, HEAD `fa8d40f`).
 - **Git author identity:** `app2live <25272430+app2live@users.noreply.github.com>` (configured globally; all 5 commits rewritten and force-pushed cleanly).
 - **CI / Security workflow:** `.github/workflows/security-check.yml` active and green (`typecheck`, `check:network`, Vitest unit tests, `pnpm package`, Playwright E2E including `tests/e2e/networkIsolation.spec.ts`).
-- **VirusTotal integration:** Secret `VIRUSTOTAL_API_KEY` configured in GitHub Actions; `workflow_dispatch` run `52995686280` succeeded.
-  - Current `v0.1.0` `.zip` report (SHA-256 `8da2c1058e2d17cb61f479ce0133ab06d6bcda0ddf25b97d230c1eb626c44b69`): `https://www.virustotal.com/gui/file/8da2c1058e2d17cb61f479ce0133ab06d6bcda0ddf25b97d230c1eb626c44b69`.
-  - Note: a subsequent local rebuild of `release/notas-seneca-v0.1.0.zip` (135 KB) was generated after adding the `Verificar seguridad` footer link in `src/sidepanel/index.html` and uploaded to Chrome Web Store. Run a new `workflow_dispatch` or tag `v0.1.0` when you want VirusTotal to scan the final published `.zip` hash.
+- **VirusTotal integration:** Secret `VIRUSTOTAL_API_KEY` configured in GitHub Actions; latest `workflow_dispatch` run `53005333172` succeeded.
+  - Latest CI `.zip` report (SHA-256 `0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874`): `https://www.virustotal.com/gui/file/0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874`.
 - **Chrome Web Store:** **Submitted for review** on 2026-12-31 (typical review: 1–3 business days).
   - Extension ID: `mfcpahgjjmdecbabomcleolhkcfhmkpb`
   - Developer Console: `https://chrome.google.com/webstore/devconsole/1b4a3424-952d-4ec4-9a7d-c87c6703eaad/mfcpahgjjmdecbabomcleolhkcfhmkpb/edit`

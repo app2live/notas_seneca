@@ -22,8 +22,8 @@ Cada push y pull request a `main` ejecuta [Security & Privacy Check](https://git
 4. `pnpm test:e2e` — tests E2E con Playwright, incluido `tests/e2e/networkIsolation.spec.ts` (`0` peticiones externas durante el flujo real).
 5. **VirusTotal (opcional):** en releases, tags `v*` o ejecuciones manuales, si existe el secreto `VIRUSTOTAL_API_KEY`, el workflow sube el `.zip` a VirusTotal API v3 (comprobando antes el SHA-256 para ahorrar cuota) y publica el enlace permanente del informe en el *Job Summary*.
 
-Último informe de VirusTotal (`v0.1.0`, SHA-256 `8da2c1058e2d17cb61f479ce0133ab06d6bcda0ddf25b97d230c1eb626c44b69`):  
-[Ver análisis en VirusTotal](https://www.virustotal.com/gui/file/8da2c1058e2d17cb61f479ce0133ab06d6bcda0ddf25b97d230c1eb626c44b69) · [Historial de chequeos en GitHub Actions](https://github.com/app2live/notas_seneca/actions/workflows/security-check.yml)
+Último informe de VirusTotal (run `53005333172`, SHA-256 `0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874`):  
+[Ver análisis en VirusTotal](https://www.virustotal.com/gui/file/0ea20131e2b5e19839ff901e858d4f0c1e0120d7660fadc3d61172da6a787874) · [Historial de chequeos en GitHub Actions](https://github.com/app2live/notas_seneca/actions/workflows/security-check.yml)
 
 ## Desarrollo local
 
