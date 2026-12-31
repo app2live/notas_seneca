@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, relative, resolve } from 'node:path';
 
 const rootDir = resolve(import.meta.dirname, '..');
@@ -75,37 +75,48 @@ for (const dir of scanDirs) {
   }
 }
 
-const manifestPath = resolve(rootDir, 'public', 'manifest.json');
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as {
+interface ManifestAuditTarget {
   permissions?: string[];
   host_permissions?: string[];
   optional_host_permissions?: string[];
   content_scripts?: unknown[];
   content_security_policy?: { extension_pages?: string };
-};
-
-const csp = manifest.content_security_policy?.extension_pages ?? '';
-if (!csp.includes("connect-src 'none'")) {
-  errors.push("public/manifest.json — missing `connect-src 'none'` in content_security_policy.extension_pages");
 }
 
-if (manifest.host_permissions && manifest.host_permissions.length > 0) {
-  errors.push(
-    `public/manifest.json — unexpected host_permissions: ${manifest.host_permissions.join(', ')}`,
-  );
-}
+function auditManifest(manifestPath: string, label: string): void {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as ManifestAuditTarget;
 
-if (manifest.optional_host_permissions && manifest.optional_host_permissions.length > 0) {
-  errors.push(
-    `public/manifest.json — unexpected optional_host_permissions: ${manifest.optional_host_permissions.join(', ')}`,
-  );
-}
-
-const allowedPermissions = new Set(['sidePanel', 'activeTab', 'scripting']);
-for (const perm of manifest.permissions ?? []) {
-  if (!allowedPermissions.has(perm)) {
-    errors.push(`public/manifest.json — unexpected permission: ${perm}`);
+  const csp = manifest.content_security_policy?.extension_pages ?? '';
+  if (!csp.includes("connect-src 'none'")) {
+    errors.push(`${label} — missing \`connect-src 'none'\` in content_security_policy.extension_pages`);
   }
+
+  if (manifest.host_permissions && manifest.host_permissions.length > 0) {
+    errors.push(`${label} — unexpected host_permissions: ${manifest.host_permissions.join(', ')}`);
+  }
+
+  if (manifest.optional_host_permissions && manifest.optional_host_permissions.length > 0) {
+    errors.push(
+      `${label} — unexpected optional_host_permissions: ${manifest.optional_host_permissions.join(', ')}`,
+    );
+  }
+
+  const allowedPermissions = new Set(['sidePanel', 'activeTab', 'scripting']);
+  for (const perm of manifest.permissions ?? []) {
+    if (!allowedPermissions.has(perm)) {
+      errors.push(`${label} — unexpected permission: ${perm}`);
+    }
+  }
+}
+
+const publicManifestPath = resolve(rootDir, 'public', 'manifest.json');
+auditManifest(publicManifestPath, 'public/manifest.json');
+
+const distManifestPath = resolve(rootDir, 'dist', 'manifest.json');
+let distManifestAudited = false;
+if (existsSync(distManifestPath)) {
+  auditManifest(distManifestPath, 'dist/manifest.json');
+  distManifestAudited = true;
 }
 
 if (errors.length > 0) {
@@ -116,6 +127,10 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
+const manifestSummary = distManifestAudited
+  ? 'public/manifest.json + dist/manifest.json'
+  : 'public/manifest.json';
+
 console.log(
-  `Network isolation check PASSED (${filesChecked} files scanned, 0 forbidden APIs, 0 unallowlisted URLs, ${allowedUrlsFound} allowlisted user-click link occurrences, CSP connect-src 'none' verified).`,
+  `Network isolation check PASSED (${filesChecked} files scanned, 0 forbidden APIs, 0 unallowlisted URLs, ${allowedUrlsFound} allowlisted user-click link occurrences, CSP connect-src 'none' verified in ${manifestSummary}).`,
 );

@@ -1,5 +1,11 @@
 import fictionalCsvRaw from '../../fixtures/alumnos_ficticios.csv?raw';
-import type { DomScanResult, FillInstruction, FillReport } from '../adapters/senecaDomAdapter';
+import type {
+  AnonymousDomDiagnostic,
+  DomScanResult,
+  FillInstruction,
+  FillReport,
+} from '../adapters/senecaDomAdapter';
+import { buildBackupCsv, buildBackupFilename } from '../core/backup';
 import { buildDryRunPlan } from '../core/matcher';
 import { detectDefaultColumns, parseSpreadsheetBuffer } from '../core/parser';
 import type { ColumnMapping, DryRunPlan, GradeScaleConfig, ParsedSheet } from '../core/types';
@@ -25,6 +31,9 @@ const fileInput = document.getElementById('file-input') as HTMLInputElement;
 const fileStatus = document.getElementById('file-status') as HTMLParagraphElement;
 const btnScan = document.getElementById('btn-scan') as HTMLButtonElement;
 const scanStatus = document.getElementById('scan-status') as HTMLSpanElement;
+const domDiagnosticBox = document.getElementById('dom-diagnostic-box') as HTMLDivElement;
+const btnCopyDiagnostic = document.getElementById('btn-copy-diagnostic') as HTMLButtonElement;
+const diagnosticStatus = document.getElementById('diagnostic-status') as HTMLSpanElement;
 const selectStudentCol = document.getElementById('select-student-col') as HTMLSelectElement;
 const selectGradeCol = document.getElementById('select-grade-col') as HTMLSelectElement;
 const selectTargetField = document.getElementById('select-target-field') as HTMLSelectElement;
@@ -46,6 +55,8 @@ const btnResetStep = document.getElementById('btn-reset-step') as HTMLButtonElem
 const btnRequestAuto = document.getElementById('btn-request-auto') as HTMLButtonElement;
 const batchConfirmBox = document.getElementById('batch-confirm-box') as HTMLDivElement;
 const batchConfirmText = document.getElementById('batch-confirm-text') as HTMLParagraphElement;
+const btnDownloadBackup = document.getElementById('btn-download-backup') as HTMLButtonElement;
+const backupStatus = document.getElementById('backup-status') as HTMLSpanElement;
 const btnCancelBatch = document.getElementById('btn-cancel-batch') as HTMLButtonElement;
 const btnConfirmBatch = document.getElementById('btn-confirm-batch') as HTMLButtonElement;
 const applyStatus = document.getElementById('apply-status') as HTMLParagraphElement;
@@ -382,7 +393,10 @@ btnScan.addEventListener('click', async () => {
 
     if (currentScan.mode === 'unsupported' || currentScan.slots.length === 0) {
       scanStatus.textContent = 'No se detectó tabla o modal de calificación en esta pestaña.';
+      diagnosticStatus.textContent = '';
+      domDiagnosticBox.classList.remove('hidden');
     } else {
+      domDiagnosticBox.classList.add('hidden');
       const modeLabel =
         currentScan.mode === 'seneca-modal'
           ? 'Modal Cuaderno'
@@ -395,6 +409,22 @@ btnScan.addEventListener('click', async () => {
     updateButtons();
   } catch (err) {
     scanStatus.textContent = err instanceof Error ? err.message : 'Error al escanear.';
+  }
+});
+
+btnCopyDiagnostic.addEventListener('click', async () => {
+  try {
+    diagnosticStatus.textContent = 'Generando...';
+    const tabId = await getActiveTabId();
+    const diagnostic = await ensureContentScriptAndSend<AnonymousDomDiagnostic>(tabId, {
+      type: 'GET_DOM_DIAGNOSTIC',
+    });
+    const serialized = JSON.stringify(diagnostic, null, 2);
+    await navigator.clipboard.writeText(serialized);
+    diagnosticStatus.textContent = 'Esqueleto anónimo copiado (0 nombres ni notas).';
+  } catch (err) {
+    diagnosticStatus.textContent =
+      err instanceof Error ? err.message : 'No se pudo copiar el diagnóstico.';
   }
 });
 
@@ -496,8 +526,25 @@ btnRequestAuto.addEventListener('click', () => {
   const omittedCount = currentPlan.summary.total - approvedCount;
   const envLabel = prefs.targetMode === 'real' ? 'SÉNECA REAL' : 'Modo Prueba (Dummy)';
 
+  backupStatus.textContent = '';
   batchConfirmText.textContent = `Vas a rellenar y pulsar Guardar automáticamente para ${approvedCount} alumno(s) aprobado(s) en ${envLabel} (${omittedCount} omitido(s)). ¿Confirmar?`;
   batchConfirmBox.classList.remove('hidden');
+});
+
+btnDownloadBackup.addEventListener('click', () => {
+  if (!currentScan || currentScan.slots.length === 0) return;
+  const csv = buildBackupCsv(currentScan);
+  const filename = buildBackupFilename();
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+  backupStatus.textContent = `Copia local guardada (${filename}).`;
 });
 
 btnCancelBatch.addEventListener('click', () => {

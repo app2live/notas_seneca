@@ -36,6 +36,31 @@ export interface DomScanResult {
   slots: DomStudentSlot[];
 }
 
+export interface AnonymousDomElementSummary {
+  tag: string;
+  id: string | null;
+  classes: string[];
+  visible: boolean;
+  dataSenecaTable?: string | null;
+  rowCount?: number;
+  inputCount?: number;
+  selectCount?: number;
+  buttonCount?: number;
+  optionCount?: number;
+}
+
+export interface AnonymousDomDiagnostic {
+  detectedMode: SenecaViewMode;
+  tableCount: number;
+  modalCount: number;
+  selectCount: number;
+  inputCount: number;
+  iframeCount: number;
+  tables: AnonymousDomElementSummary[];
+  modals: AnonymousDomElementSummary[];
+  selects: AnonymousDomElementSummary[];
+}
+
 export interface FillInstruction {
   slotId: string;
   status: 'green' | 'amber' | 'red';
@@ -542,5 +567,72 @@ export async function applyFillInstructions(
     savedCount: 0,
     skippedCount: instructions.length,
     details,
+  };
+}
+
+function sanitizeDiagnosticToken(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!cleaned) return null;
+  return cleaned.slice(0, 48);
+}
+
+function collectSafeClasses(el: Element): string[] {
+  return Array.from(el.classList)
+    .map((cls) => sanitizeDiagnosticToken(cls))
+    .filter((cls): cls is string => Boolean(cls))
+    .slice(0, 8);
+}
+
+/**
+ * Produces a strictly anonymous DOM skeleton (tags, structural ids, classes, and counts only).
+ * NEVER reads textContent, input/select values, option labels, student IDs, or URLs.
+ */
+export function buildAnonymousDomDiagnostic(
+  doc: Document = document,
+  selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
+): AnonymousDomDiagnostic {
+  const scan = scanSenecaDom(doc, selectors);
+  const allTables = Array.from(doc.querySelectorAll('table'));
+  const allModals = Array.from(
+    doc.querySelectorAll(`${selectors.modalContainer}, [role="dialog"], .modal`),
+  );
+  const allSelects = Array.from(doc.querySelectorAll('select'));
+  const allInputs = Array.from(doc.querySelectorAll('input:not([type="hidden"])'));
+  const allIframes = Array.from(doc.querySelectorAll('iframe'));
+
+  return {
+    detectedMode: scan.mode,
+    tableCount: allTables.length,
+    modalCount: allModals.length,
+    selectCount: allSelects.length,
+    inputCount: allInputs.length,
+    iframeCount: allIframes.length,
+    tables: allTables.slice(0, 10).map((tbl) => ({
+      tag: 'table',
+      id: sanitizeDiagnosticToken(tbl.id),
+      classes: collectSafeClasses(tbl),
+      visible: isElementVisible(tbl),
+      dataSenecaTable: sanitizeDiagnosticToken(tbl.getAttribute('data-seneca-table')),
+      rowCount: tbl.querySelectorAll('tr').length,
+      inputCount: tbl.querySelectorAll('input:not([type="hidden"])').length,
+      selectCount: tbl.querySelectorAll('select').length,
+    })),
+    modals: allModals.slice(0, 5).map((modal) => ({
+      tag: modal.tagName.toLowerCase(),
+      id: sanitizeDiagnosticToken(modal.id),
+      classes: collectSafeClasses(modal),
+      visible: isElementVisible(modal),
+      selectCount: modal.querySelectorAll('select').length,
+      inputCount: modal.querySelectorAll('input:not([type="hidden"])').length,
+      buttonCount: modal.querySelectorAll('button').length,
+    })),
+    selects: allSelects.slice(0, 10).map((sel) => ({
+      tag: 'select',
+      id: sanitizeDiagnosticToken(sel.id),
+      classes: collectSafeClasses(sel),
+      visible: isElementVisible(sel),
+      optionCount: sel.options.length,
+    })),
   };
 }

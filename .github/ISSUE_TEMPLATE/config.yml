@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Preguntas frecuentes y verificación de seguridad (FAQ)
+    url: https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md
+    about: Consulta cómo funciona la extensión y cómo comprobar su aislamiento de red.

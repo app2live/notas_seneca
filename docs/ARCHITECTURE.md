@@ -45,15 +45,23 @@
    - `scripting`: inyección bajo demanda del adaptador DOM en esa pestaña.
    - **Sin** `host_permissions`, **sin** `cookies`, **sin** `webRequest` y **sin** `history`.
 3. **Auditoría estática automática en CI (`pnpm run check:network`)**:
-   - Revisa todos los archivos de `src/` y `public/`.
+   - Revisa todos los archivos de `src/` y `public/`, además de `public/manifest.json` y `dist/manifest.json` (cuando existe el build).
    - Falla si aparece `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon(`, `chrome.webRequest`, `chrome.cookies`, `chrome.history` o `import('http...')`.
-   - Verifica que no existan URLs externas distintas de la única permitida (`https://paypal.me/app2live/1`, que es un enlace `<a href>` manual de apoyo voluntario).
+   - Verifica que no existan URLs externas distintas de las permitidas (`https://paypal.me/app2live/1` y `https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md`, ambos enlaces `<a href>` manuales).
 4. **Test E2E de aislamiento de red (`tests/e2e/networkIsolation.spec.ts`)**:
-   - Ejecuta con Playwright el flujo de escaneo, *dry-run* y volcado sobre la maqueta local de Séneca interceptando todas las peticiones de red.
-   - Verifica que se producen **`0` peticiones HTTP/HTTPS/WebSocket**.
+   - Ejecuta con Playwright el flujo de escaneo, *dry-run* y volcado sobre la maqueta local (`public/demo/mock_seneca.html`, fuente única de verdad para el modo prueba y los tests E2E) y también carga `dist/sidepanel/index.html` interceptando todas las peticiones de red.
+   - Verifica que se producen **`0` peticiones HTTP/HTTPS/WebSocket externas**.
 5. **Análisis opcional de artefacto `.zip` en VirusTotal**:
    - El workflow de GitHub Actions puede enviar el `.zip` generado (`release/notas-seneca-vX.Y.Z.zip`) a VirusTotal API v3 en cada release o ejecución manual (si el secreto `VIRUSTOTAL_API_KEY` está configurado) y publicar el enlace permanente por SHA-256 en el resumen del job.
    - *Limitación:* VirusTotal detecta malware conocido en el paquete, pero **no** sustituye al análisis de código ni al test de red para confirmar ausencia de llamadas externas.
+
+## Nota sobre `xlsx@0.18.5` y alternativas evaluadas
+
+- `pnpm audit` señala dos avisos históricos en `xlsx@0.18.5` (Prototype Pollution `GHSA-4r6h-8v6p-xvw6` y ReDoS) porque SheetJS dejó de publicar en el registro público de npm a partir de `0.18.5`.
+- **Riesgo efectivo en esta extensión:** muy bajo — la extensión solo abre archivos `.xlsx`/`.csv` seleccionados explícitamente por el docente en local, en memoria, bajo CSP `connect-src 'none'` y sin servidor.
+- **Rutas de migración evaluadas (para futuras versiones si se desea limpiar `pnpm audit` o reducir el tamaño del bundle de ~350 KB):**
+  1. Tarball oficial de SheetJS (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`) — drop-in sin cambios de API, pero depende de tarball externo fuera del registro npm.
+  2. Parser CSV nativo ligero + `read-excel-file` (solo `.xlsx`, sin `.xls` legado) — reduce el tamaño de `sidepanel.js` y elimina los avisos de `xlsx@0.18.5`.
 
 ## Cómo verificarlo tú mismo
 

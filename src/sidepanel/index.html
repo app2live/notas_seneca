@@ -54,6 +54,21 @@
           <span id="scan-status" class="muted">Sin escanear</span>
         </div>
 
+        <div id="dom-diagnostic-box" class="diagnostic-box hidden" role="status">
+          <p class="diagnostic-hint">
+            No se encontraron alumnos en esta pestaña. Abre la pantalla de <strong>Evaluación</strong>
+            o <strong>Cuaderno de clase</strong> en Séneca y vuelve a pulsar Escanear. Si Séneca ha
+            cambiado su diseño, puedes copiar un esqueleto DOM anónimo (sin nombres ni notas) para
+            reportarlo.
+          </p>
+          <div class="diagnostic-actions">
+            <button id="btn-copy-diagnostic" type="button" class="btn-secondary-sm">
+              Copiar diagnóstico DOM anónimo
+            </button>
+            <span id="diagnostic-status" class="muted"></span>
+          </div>
+        </div>
+
         <div class="grid-2">
           <label>
             Columna Alumno
@@ -147,6 +162,12 @@
 
         <div id="batch-confirm-box" class="disclaimer hidden" role="alertdialog">
           <p id="batch-confirm-text" class="confirm-text"></p>
+          <div class="backup-row">
+            <button id="btn-download-backup" type="button" class="btn-secondary-sm">
+              Descargar copia CSV local (opcional)
+            </button>
+            <span id="backup-status" class="muted"></span>
+          </div>
           <div class="disclaimer-actions">
             <button id="btn-cancel-batch" type="button" class="btn-secondary-sm">Cancelar</button>
             <button id="btn-confirm-batch" type="button" class="btn-danger">Confirmar y guardar lote</button>

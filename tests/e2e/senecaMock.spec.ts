@@ -3,14 +3,19 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { build as viteBuild } from 'vite';
-import type { DomScanResult, FillInstruction, FillReport } from '../../src/adapters/senecaDomAdapter';
+import type {
+  AnonymousDomDiagnostic,
+  DomScanResult,
+  FillInstruction,
+  FillReport,
+} from '../../src/adapters/senecaDomAdapter';
 import { buildDryRunPlan } from '../../src/core/matcher';
 import { parseSpreadsheetBuffer } from '../../src/core/parser';
 import type { ColumnMapping } from '../../src/core/types';
 import { validateSheetRows } from '../../src/core/validator';
 
 const rootDir = resolve(import.meta.dirname, '..', '..');
-const mockHtmlUrl = pathToFileURL(resolve(rootDir, 'fixtures', 'mock_seneca.html')).href;
+const mockHtmlUrl = pathToFileURL(resolve(rootDir, 'public', 'demo', 'mock_seneca.html')).href;
 const xlsxPath = resolve(rootDir, 'fixtures', 'alumnos_ficticios.xlsx');
 
 let adapterBundleCode = '';
@@ -215,4 +220,32 @@ test('Cuaderno confirmed batch auto-save mode: fills and saves all approved stud
   await expect(page.locator('[data-saved-for="stu-3"]')).toContainText('9.5');
   await expect(page.locator('[data-saved-for="stu-4"]')).toHaveText('');
   await expect(page.locator('[data-saved-for="stu-9"]')).toContainText('4.5');
+});
+
+test('Anonymous DOM diagnostic returns structure counts and contains zero student PII or grades', async ({
+  page,
+}) => {
+  await page.goto(mockHtmlUrl);
+  await page.click('#tab-evaluacion');
+  await page.addScriptTag({ content: adapterBundleCode });
+
+  const diagnostic = await page.evaluate<AnonymousDomDiagnostic>(() => {
+    const adapter = (
+      window as unknown as {
+        __notasSenecaAdapter: { buildAnonymousDomDiagnostic: () => AnonymousDomDiagnostic };
+      }
+    ).__notasSenecaAdapter;
+    return adapter.buildAnonymousDomDiagnostic();
+  });
+
+  expect(diagnostic.detectedMode).toBe('seneca-table');
+  expect(diagnostic.tableCount).toBeGreaterThanOrEqual(2);
+  expect(diagnostic.selectCount).toBeGreaterThanOrEqual(1);
+
+  const serialized = JSON.stringify(diagnostic);
+  expect(serialized).not.toContain('García');
+  expect(serialized).not.toContain('Morales');
+  expect(serialized).not.toContain('Pérez');
+  expect(serialized).not.toContain('Ruiz');
+  expect(serialized).not.toContain('stu-2');
 });

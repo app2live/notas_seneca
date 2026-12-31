@@ -1,0 +1,58 @@
+name: Reporte de error (Bug)
+description: Informar de un fallo en la extensión (sin adjuntar datos reales de alumnado).
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!CAUTION]
+        > **PRIVACIDAD (RGPD / LOPDGDD):**
+        > **NUNCA** adjuntes archivos Excel/CSV reales, nombres de alumnos, DNI, notas reales ni capturas de pantalla de Séneca con datos personales.
+        > Si necesitas mostrar un error de pantalla, usa el **Modo Prueba (tabla ficticia)** o tapa por completo cualquier dato personal.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del problema
+      description: ¿Qué ocurrió y qué esperabas que pasara?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: view_mode
+    attributes:
+      label: Pantalla / Modo donde ocurrió
+      options:
+        - Cuaderno de clase (modal)
+        - Tabla de Evaluación
+        - Modo Prueba (maqueta ficticia)
+        - Carga de archivo Excel / CSV
+        - Otro
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir...
+        2. Cargar archivo ficticio...
+        3. Pulsar...
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de la extensión y navegador
+      placeholder: "Ej.: v0.1.0 · Chrome 134 en Windows/macOS"
+
+  - type: checkboxes
+    id: privacy_confirm
+    attributes:
+      label: Confirmación de privacidad (obligatoria)
+      options:
+        - label: Confirmo que este reporte NO contiene nombres de alumnos, notas reales, credenciales ni capturas con datos personales.
+          required: true

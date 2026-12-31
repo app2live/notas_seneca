@@ -14,6 +14,8 @@
     "check:network": "tsx scripts/checkNetworkIsolation.ts",
     "fixtures:generate": "tsx scripts/generateFixtures.ts",
     "icons:generate": "tsx scripts/generateIcons.ts",
+    "assets:screenshots": "tsx scripts/generateScreenshots.ts",
+    "assets:promo": "tsx scripts/generatePromoTile.ts",
     "package": "pnpm build && tsx scripts/packageExtension.ts"
   },
   "dependencies": {

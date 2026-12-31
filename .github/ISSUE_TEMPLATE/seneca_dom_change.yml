@@ -1,0 +1,40 @@
+name: Cambio de diseño en Séneca (DOM no detectado)
+description: Avisar si Séneca ha cambiado su HTML y la extensión detecta 0 alumnos.
+title: "[Séneca DOM]: "
+labels: ["seneca-dom"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!CAUTION]
+        > **PRIVACIDAD (RGPD / LOPDGDD):**
+        > **NUNCA** pegues HTML real de Séneca con nombres de alumnos, calificaciones ni capturas sin anonimizar.
+        > Usa el botón **«Copiar diagnóstico DOM anónimo»** del panel lateral (solo copia etiquetas, `id` y `class`, con **cero** nombres o notas).
+
+  - type: dropdown
+    id: seneca_section
+    attributes:
+      label: Sección de Séneca afectada
+      options:
+        - Cuaderno de clase (actividad evaluable / modal)
+        - Evaluación (tabla de calificaciones)
+        - Otra pantalla de Séneca
+    validations:
+      required: true
+
+  - type: textarea
+    id: dom_skeleton
+    attributes:
+      label: Esqueleto DOM anónimo (generado por la extensión)
+      description: Pega aquí el resultado del botón «Copiar diagnóstico DOM anónimo». Revisa antes de enviar que no aparece ningún nombre ni nota.
+      render: json
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: privacy_confirm
+    attributes:
+      label: Confirmación de privacidad (obligatoria)
+      options:
+        - label: He revisado el texto pegado y confirmo que NO contiene ningún dato personal de alumnado ni credenciales.
+          required: true

@@ -340,6 +340,34 @@ tr.status-red {
   font-weight: 600;
 }
 
+.diagnostic-box {
+  background: #f8fafc;
+  border: 1px dashed #94a3b8;
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+
+.diagnostic-hint {
+  margin: 0 0 6px 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #334155;
+}
+
+.diagnostic-actions,
+.backup-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.diagnostic-actions {
+  margin-bottom: 0;
+}
+
 .donation-card {
   background: #f0fdfa;
   border: 1px solid #5eead4;

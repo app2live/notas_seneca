@@ -18,29 +18,23 @@ _Last updated: 2026-12-31_
   - Store URLs: Homepage `https://github.com/app2live/notas_seneca`, Support `https://github.com/app2live/notas_seneca/issues`, Privacy `https://github.com/app2live/notas_seneca/blob/main/PRIVACY.md`.
 
 ## Pending Tasks (After CWS Approval)
-1. Add Chrome Web Store listing link to `README.md`.
+1. Add Chrome Web Store listing link to `README.md` (and GitHub repository homepage URL).
 2. Add **CRX Viewer** (`https://robwu.nl/crxviewer/`) and **CRXcavator** (`https://crxcavator.io/`) links for ID `mfcpahgjjmdecbabomcleolhkcfhmkpb` to `docs/FAQ.md`.
-3. Add GitHub repository topics (`seneca`, `andalucia`, `excel`, `chrome-extension`, `notas`) and a concise repo description.
-4. Optionally refine the long Store Listing description in CWS (`Fiche Store`) with natural teacher search phrases (*subir/volcar notas a Séneca*, *pasar calificaciones de Excel o CSV a Séneca*, *cuaderno de clase y evaluación en Andalucía*) without keyword stuffing or implying official Junta de Andalucía affiliation.
-5. Tag `v0.1.0` (or trigger `workflow_dispatch` on `.github/workflows/security-check.yml`) to record the VirusTotal report for the exact `.zip` containing the `Verificar seguridad` footer link, and update the SHA-256 link in `README.md` / `docs/FAQ.md`.
+3. Optionally refine the long Store Listing description in CWS (`Fiche Store`) with natural teacher search phrases (*subir/volcar notas a Séneca*, *pasar calificaciones de Excel o CSV a Séneca*, *cuaderno de clase y evaluación en Andalucía*) without keyword stuffing or implying official Junta de Andalucía affiliation.
+4. Once `v0.1.0` is approved, consider cutting `v0.2.0` to publish the P1 UX features (anonymous DOM diagnostic helper + optional local CSV backup before batch auto-save) to Chrome Web Store.
 
-## Proposed Next-Steps Plan (3-Lens Committee)
-
-### P0 — Quick Wins & Trust Hygiene (Before/At CWS Approval)
-- **Add `LICENSE`** (e.g., MIT) — currently missing in the public repo.
-- **Add `.github/ISSUE_TEMPLATE/`** for bug reports / Séneca DOM changes with an explicit warning: *never attach real student names, grades, or PII screenshots*.
-- **Fix VirusTotal hash parity:** re-run `workflow_dispatch` or tag `v0.1.0` so the VirusTotal SHA-256 linked in `README.md` and `docs/FAQ.md` matches the exact `.zip` uploaded to CWS (currently `8da2c105...` predates the `Verificar seguridad` footer link).
-- **Add GitHub repo metadata:** topics + description + CWS URL (once approved) + `CHANGELOG.md`.
-
-### P1 — Product Quality, UX & Security Hardening
-- **Anonymous DOM diagnostic helper (no PII):** when `scanSenecaDom()` finds 0 students, offer a clear hint and an optional button that copies only the DOM tag/id/class skeleton (zero names/grades) for safe bug reporting if Séneca updates its layout.
-- **Local backup CSV before auto-save batch:** optional download of current visible grades before running automatic batch save (100% local, zero network).
-- **Extend network isolation checks:** audit `dist/manifest.json` in `scripts/checkNetworkIsolation.ts` and load `dist/sidepanel/index.html` inside `tests/e2e/networkIsolation.spec.ts`.
-- **Single source of truth for mock HTML:** consolidate or document the split between `fixtures/mock_seneca.html` (18 KB) and `public/demo/mock_seneca.html` (10 KB).
-- **Promote or clean `.tmp/` screenshot scripts:** move `.tmp/generate_screenshots.ts` and `.tmp/generate_promo_tile.ts` to `scripts/` if regenerating CWS assets is expected, or clean them up.
-
-### P2 — Maintenance & Long-Term Polish
-- **Evaluate `xlsx@0.18.5` (`sidepanel.js` ~350 KB):** assess SheetJS upstream maintained release or a lighter CSV parser path if CVE scanners flag `0.18.5`.
-- **CI modernization:** bump `actions/*@v4` and `pnpm/action-setup@v4` to Node 24-compatible versions to clear deprecation annotations.
-- **Dependabot / Renovate:** add `.github/dependabot.yml` for `github-actions` and `npm`.
-- **Post-approval SEO & verification:** add CWS listing URL, CRX Viewer / CRXcavator links, and natural teacher search phrases in `Fiche Store` (no zip rebuild needed for listing text edits).
+## Completed Next-Steps Plan (2026-12-31)
+- **P0 — Quick Wins & Trust Hygiene:**
+  - Added MIT `LICENSE`, `.github/ISSUE_TEMPLATE/` (`bug_report.yml`, `seneca_dom_change.yml`, `config.yml`) with mandatory PII/RGPD warnings, and `CHANGELOG.md`.
+  - Updated GitHub repository topics (`seneca`, `andalucia`, `excel`, `chrome-extension`, `notas`) and concise description.
+  - Triggered VirusTotal `workflow_dispatch` scan on the updated `main` branch.
+- **P1 — Product Quality, UX & Security Hardening:**
+  - Added anonymous DOM diagnostic helper (`buildAnonymousDomDiagnostic`, zero PII) + copy button in Side Panel when scan finds 0 students.
+  - Added optional local CSV backup (`buildBackupCsv`, `buildBackupFilename`) inside the batch auto-save confirmation dialog.
+  - Extended `scripts/checkNetworkIsolation.ts` to audit `dist/manifest.json` and extended `tests/e2e/networkIsolation.spec.ts` to verify 0 outbound requests when loading `dist/sidepanel/index.html`.
+  - Consolidated `public/demo/mock_seneca.html` (+ `mock_seneca.js`) as single source of truth for E2E tests and screenshot generation (`fixtures/mock_seneca.html` is now legacy/unused).
+  - Promoted `.tmp/generate_screenshots.ts` and `.tmp/generate_promo_tile.ts` to `scripts/generateScreenshots.ts` and `scripts/generatePromoTile.ts` (`pnpm run assets:screenshots`, `pnpm run assets:promo`).
+- **P2 — Maintenance & Long-Term Polish:**
+  - Documented `xlsx@0.18.5` CVE/bundle evaluation and migration options in `docs/ARCHITECTURE.md`.
+  - Modernized `.github/workflows/security-check.yml` actions (`checkout@v7`, `setup-node@v7`, `upload-artifact@v7`, `download-artifact@v8`, `pnpm/action-setup@v6`).
+  - Added `.github/dependabot.yml` for `github-actions` and `npm`.
