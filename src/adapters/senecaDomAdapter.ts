@@ -74,11 +74,29 @@ export interface FillReport {
   filledCount: number;
   savedCount: number;
   skippedCount: number;
+  skippedExistingCount?: number;
+  overwrittenCount?: number;
   details: Array<{
     slotId: string;
     action: 'filled' | 'filled-and-saved' | 'skipped' | 'marked-amber' | 'marked-red';
     fieldsUpdated: string[];
   }>;
+}
+
+export function normalizeGradeForCompare(raw: string): string {
+  return raw.trim().replace(',', '.').toUpperCase();
+}
+
+export function gradeValuesDiffer(existingRaw: string, nextRaw: string): boolean {
+  const existing = existingRaw.trim();
+  const next = nextRaw.trim();
+  if (!existing || !next) return false;
+  const numExisting = Number(existing.replace(',', '.'));
+  const numNext = Number(next.replace(',', '.'));
+  if (Number.isFinite(numExisting) && Number.isFinite(numNext)) {
+    return numExisting !== numNext;
+  }
+  return normalizeGradeForCompare(existing) !== normalizeGradeForCompare(next);
 }
 
 function isElementVisible(el: Element | null): el is HTMLElement {
@@ -137,7 +155,7 @@ function applyRowHighlight(row: HTMLElement, status: 'filled' | 'amber' | 'red' 
   row.dataset.notasSenecaStatus = status;
 }
 
-function findModalSaveButton(
+export function findModalSaveButton(
   modal: Element,
   selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
 ): HTMLButtonElement | null {
@@ -352,12 +370,37 @@ export function ensureModalOpenForStudent(
   return true;
 }
 
+function setModalWarningBanner(modal: Element, message: string | null, doc: Document): void {
+  const existing = modal.querySelector('[data-notas-seneca-warning="true"]');
+  if (existing) {
+    existing.remove();
+  }
+  if (!message) return;
+
+  const banner = doc.createElement('div');
+  banner.dataset.notasSenecaWarning = 'true';
+  banner.setAttribute('role', 'alert');
+  banner.style.cssText =
+    'background:#fef3c7;border:1.5px solid #d97706;color:#92400e;padding:8px 12px;border-radius:6px;font-size:13px;font-weight:600;line-height:1.35;margin-bottom:4px;';
+  banner.textContent = message;
+
+  const container = modal.querySelector('.modal-body') ?? modal;
+  container.prepend(banner);
+}
+
 export function fillSingleModalStudent(
   instruction: FillInstruction,
-  options: { autoSave: boolean } = { autoSave: false },
+  options: { autoSave: boolean; overwriteExisting?: boolean } = { autoSave: false },
   doc: Document = document,
   selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
-): { filled: boolean; saved: boolean; fieldsUpdated: string[] } {
+): {
+  filled: boolean;
+  saved: boolean;
+  fieldsUpdated: string[];
+  skippedExisting?: boolean;
+  overwroteExisting?: boolean;
+  existingValue?: string;
+} {
   if (!instruction.approved) {
     return { filled: false, saved: false, fieldsUpdated: [] };
   }
@@ -375,13 +418,53 @@ export function fillSingleModalStudent(
   const modalInputs = Array.from(modal.querySelectorAll<HTMLInputElement>(selectors.modalGradeInputs));
   const valueToApply =
     instruction.values['nota_actividad'] ?? Object.values(instruction.values)[0] ?? '';
+  const allowOverwrite = options.overwriteExisting ?? true;
+
+  const conflictingInput = modalInputs.find((inp) => gradeValuesDiffer(inp.value, valueToApply));
+  if (conflictingInput && !allowOverwrite) {
+    conflictingInput.style.backgroundColor = '#fef3c7';
+    conflictingInput.style.outline = '2px solid #d97706';
+    conflictingInput.dataset.notasSenecaStatus = 'overwrite-skipped';
+    const existingVal = conflictingInput.value.trim();
+    setModalWarningBanner(
+      modal,
+      `⚠ Aviso: este alumno ya tenía nota (${existingVal}) distinta de ${valueToApply}. Se ha omitido para no sobrescribir.`,
+      doc,
+    );
+    return {
+      filled: false,
+      saved: false,
+      fieldsUpdated: [],
+      skippedExisting: true,
+      existingValue: existingVal,
+    };
+  }
+
+  const existingValue = conflictingInput?.value.trim();
+  const overwroteExisting = Boolean(conflictingInput);
+
+  if (overwroteExisting && existingValue) {
+    setModalWarningBanner(
+      modal,
+      `⚠ Aviso: vas a sobrescribir una nota existente (${existingValue} → ${valueToApply}). Revisa antes de pulsar Guardar.`,
+      doc,
+    );
+  } else {
+    setModalWarningBanner(modal, null, doc);
+  }
 
   const fieldsUpdated: string[] = [];
   for (const inp of modalInputs) {
     if (valueToApply !== '' && setControlValueWithEvents(inp, valueToApply)) {
-      inp.style.backgroundColor = '#dcfce7';
-      inp.style.outline = '2px solid #16a34a';
-      inp.dataset.notasSenecaStatus = 'filled';
+      if (overwroteExisting && gradeValuesDiffer(existingValue ?? '', valueToApply)) {
+        inp.style.backgroundColor = '#fef3c7';
+        inp.style.outline = '2px solid #d97706';
+        inp.dataset.notasSenecaStatus = 'overwrite';
+      } else {
+        inp.style.backgroundColor = '#dcfce7';
+        inp.style.outline = '2px solid #16a34a';
+        inp.dataset.notasSenecaStatus = 'filled';
+      }
       fieldsUpdated.push(inp.id || 'notaCriterioModal');
     }
   }
@@ -395,7 +478,13 @@ export function fillSingleModalStudent(
     }
   }
 
-  return { filled: fieldsUpdated.length > 0, saved, fieldsUpdated };
+  return {
+    filled: fieldsUpdated.length > 0,
+    saved,
+    fieldsUpdated,
+    overwroteExisting,
+    existingValue,
+  };
 }
 
 /**
@@ -406,17 +495,20 @@ export function fillSingleModalStudent(
  */
 export async function applyFillInstructions(
   instructions: FillInstruction[],
-  options: { autoSave?: boolean; delayMs?: number } = {},
+  options: { autoSave?: boolean; delayMs?: number; overwriteExisting?: boolean } = {},
   doc: Document = document,
   selectors: SenecaSelectors = DEFAULT_SENECA_SELECTORS,
 ): Promise<FillReport> {
   const autoSave = Boolean(options.autoSave);
   const delayMs = options.delayMs ?? 120;
+  const allowOverwrite = options.overwriteExisting ?? true;
   const scan = scanSenecaDom(doc, selectors);
   const details: FillReport['details'] = [];
   let filledCount = 0;
   let savedCount = 0;
   let skippedCount = 0;
+  let skippedExistingCount = 0;
+  let overwrittenCount = 0;
 
   if (scan.mode === 'seneca-modal' || scan.mode === 'seneca-cuaderno') {
     const approvedList = instructions.filter((inst) => inst.approved);
@@ -469,12 +561,18 @@ export async function applyFillInstructions(
         continue;
       }
 
-      const res = fillSingleModalStudent(inst, { autoSave: true }, doc, selectors);
+      const res = fillSingleModalStudent(
+        inst,
+        { autoSave: true, overwriteExisting: allowOverwrite },
+        doc,
+        selectors,
+      );
       if (res.filled) {
         filledCount += 1;
         if (res.saved) savedCount += 1;
+        if (res.overwroteExisting) overwrittenCount += 1;
         if (cuadernoRow) {
-          applyRowHighlight(cuadernoRow, 'filled');
+          applyRowHighlight(cuadernoRow, res.overwroteExisting ? 'amber' : 'filled');
         }
         details.push({
           slotId: inst.slotId,
@@ -483,8 +581,9 @@ export async function applyFillInstructions(
         });
       } else {
         skippedCount += 1;
+        if (res.skippedExisting) skippedExistingCount += 1;
         if (cuadernoRow) {
-          applyRowHighlight(cuadernoRow, 'skipped');
+          applyRowHighlight(cuadernoRow, res.skippedExisting ? 'amber' : 'skipped');
         }
         details.push({ slotId: inst.slotId, action: 'skipped', fieldsUpdated: [] });
       }
@@ -501,7 +600,15 @@ export async function applyFillInstructions(
       closeBtn?.click();
     }
 
-    return { mode: scan.mode, filledCount, savedCount, skippedCount, details };
+    return {
+      mode: scan.mode,
+      filledCount,
+      savedCount,
+      skippedCount,
+      skippedExistingCount,
+      overwrittenCount,
+      details,
+    };
   }
 
   if (scan.mode === 'seneca-table') {
@@ -542,12 +649,20 @@ export async function applyFillInstructions(
         row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input:not([type="hidden"]), select'),
       );
       const updatedFields: string[] = [];
+      let rowSkippedExisting = false;
+      let rowOverwroteExisting = false;
 
       controls.forEach((ctrl, ctrlIdx) => {
         const fieldKey = ctrl.dataset.field || ctrl.name || ctrl.id || `field_${ctrlIdx}`;
         const val = inst.values[fieldKey];
         if (val !== undefined && val !== '') {
+          const hasConflict = gradeValuesDiffer(ctrl.value, val);
+          if (hasConflict && !allowOverwrite) {
+            rowSkippedExisting = true;
+            return;
+          }
           if (setControlValueWithEvents(ctrl, val)) {
+            if (hasConflict) rowOverwroteExisting = true;
             updatedFields.push(fieldKey);
           }
         }
@@ -555,11 +670,17 @@ export async function applyFillInstructions(
 
       if (updatedFields.length > 0) {
         filledCount += 1;
-        applyRowHighlight(row, 'filled');
+        if (rowOverwroteExisting) overwrittenCount += 1;
+        applyRowHighlight(row, rowOverwroteExisting ? 'amber' : 'filled');
         details.push({ slotId: inst.slotId, action: 'filled', fieldsUpdated: updatedFields });
       } else {
         skippedCount += 1;
-        applyRowHighlight(row, 'skipped');
+        if (rowSkippedExisting) {
+          skippedExistingCount += 1;
+          applyRowHighlight(row, 'amber');
+        } else {
+          applyRowHighlight(row, 'skipped');
+        }
         details.push({ slotId: inst.slotId, action: 'skipped', fieldsUpdated: [] });
       }
     }
@@ -572,7 +693,15 @@ export async function applyFillInstructions(
       }
     }
 
-    return { mode: 'seneca-table', filledCount, savedCount, skippedCount, details };
+    return {
+      mode: 'seneca-table',
+      filledCount,
+      savedCount,
+      skippedCount,
+      skippedExistingCount,
+      overwrittenCount,
+      details,
+    };
   }
 
   return {

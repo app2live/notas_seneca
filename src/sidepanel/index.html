@@ -207,12 +207,10 @@
 
         <div id="batch-confirm-box" class="disclaimer hidden" role="alertdialog">
           <p id="batch-confirm-text" class="confirm-text"></p>
-          <div class="backup-row">
-            <button id="btn-download-backup" type="button" class="btn-secondary-sm">
-              Descargar copia CSV local (opcional)
-            </button>
-            <span id="backup-status" class="muted"></span>
-          </div>
+          <label class="overwrite-toggle">
+            <input id="chk-overwrite-existing" type="checkbox" />
+            <span>Sobrescribir notas existentes que no coincidan</span>
+          </label>
           <div class="disclaimer-actions">
             <button id="btn-cancel-batch" type="button" class="btn-secondary-sm">Cancelar</button>
             <button id="btn-confirm-batch" type="button" class="btn-danger">Confirmar y guardar todas</button>

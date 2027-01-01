@@ -4,7 +4,6 @@ import type {
   FillInstruction,
   FillReport,
 } from '../adapters/senecaDomAdapter';
-import { buildBackupCsv, buildBackupFilename } from '../core/backup';
 import { buildDryRunPlan } from '../core/matcher';
 import { detectDefaultColumns, parseSpreadsheetBuffer } from '../core/parser';
 import type {
@@ -97,8 +96,7 @@ const btnResetStep = document.getElementById('btn-reset-step') as HTMLButtonElem
 const btnRequestAuto = document.getElementById('btn-request-auto') as HTMLButtonElement;
 const batchConfirmBox = document.getElementById('batch-confirm-box') as HTMLDivElement;
 const batchConfirmText = document.getElementById('batch-confirm-text') as HTMLParagraphElement;
-const btnDownloadBackup = document.getElementById('btn-download-backup') as HTMLButtonElement;
-const backupStatus = document.getElementById('backup-status') as HTMLSpanElement;
+const chkOverwriteExisting = document.getElementById('chk-overwrite-existing') as HTMLInputElement;
 const btnCancelBatch = document.getElementById('btn-cancel-batch') as HTMLButtonElement;
 const btnConfirmBatch = document.getElementById('btn-confirm-batch') as HTMLButtonElement;
 const applyStatus = document.getElementById('apply-status') as HTMLParagraphElement;
@@ -288,6 +286,46 @@ function clearSheetAndPlan(message: string): void {
   updateButtons();
 }
 
+function getExistingGradeConflict(entry: MatchEntry): string | null {
+  if (!entry.targetSlot) return null;
+  for (const [fieldKey, nextVal] of Object.entries(entry.proposedValues)) {
+    const existingRaw = entry.targetSlot.fields[fieldKey]?.currentValue?.trim() ?? '';
+    const nextTrimmed = nextVal.trim();
+    if (!existingRaw || !nextTrimmed) continue;
+    const numExisting = Number(existingRaw.replace(',', '.'));
+    const numNext = Number(nextTrimmed.replace(',', '.'));
+    const differs =
+      Number.isFinite(numExisting) && Number.isFinite(numNext)
+        ? numExisting !== numNext
+        : existingRaw.replace(',', '.').toUpperCase() !== nextTrimmed.replace(',', '.').toUpperCase();
+    if (differs) return existingRaw;
+  }
+  return null;
+}
+
+function getMarkedConflictCount(): number {
+  if (!currentPlan) return 0;
+  return currentPlan.entries.filter(
+    (entry) => entry.approved && getExistingGradeConflict(entry) !== null,
+  ).length;
+}
+
+function formatStepStatusMessage(
+  count: number,
+  total: number,
+  overwroteExisting?: boolean,
+  existingValue?: string,
+): string {
+  const conflictNote =
+    overwroteExisting && existingValue
+      ? ` (⚠ ya tenía ${existingValue}; revisa antes de guardar)`
+      : '';
+  if (count >= total) {
+    return `Alumno ${count}/${total} rellenado${conflictNote} (último de la lista). Revisa y pulsa Guardar en Séneca.`;
+  }
+  return `Alumno ${count}/${total} rellenado${conflictNote}. Al pulsar «Guardar y continuar» en Séneca saltará y precargará el siguiente con nota.`;
+}
+
 function applyRowFilter(): void {
   const onlyIssues = chkOnlyIssues.checked;
   const rows = previewTbody.querySelectorAll<HTMLTableRowElement>('tr');
@@ -368,13 +406,19 @@ function renderPlan(plan: DryRunPlan): void {
     const gradeVal = isEmptyGrade
       ? '(vacía)'
       : (Object.values(entry.proposedValues)[0] ?? Object.values(entry.sourceRow.rawGrades)[0] ?? '');
-    tdGrade.textContent = gradeVal;
+    const existingConflict = !hasGradeError ? getExistingGradeConflict(entry) : null;
     if (hasGradeError) {
+      tdGrade.textContent = gradeVal;
       tdGrade.className = 'cell-error';
       tdGrade.title = isEmptyGrade
         ? 'Celda de nota vacía en tu archivo'
         : 'Nota fuera de rango o con formato no válido';
+    } else if (existingConflict) {
+      tdGrade.textContent = `${existingConflict} → ${gradeVal}`;
+      tdGrade.className = 'cell-overwrite';
+      tdGrade.title = `Ya tiene nota en Séneca (${existingConflict}). No coincide con ${gradeVal}.`;
     } else {
+      tdGrade.textContent = gradeVal;
       tdGrade.className = 'cell-ok';
     }
 
@@ -1016,6 +1060,9 @@ btnResetStep.addEventListener('click', () => {
   stepCursor = 0;
   applyStatus.textContent = 'Recorrido reiniciado.';
   updateButtons();
+  if (scannedTabId !== null && typeof chrome !== 'undefined' && chrome.tabs?.sendMessage) {
+    void chrome.tabs.sendMessage(scannedTabId, { type: 'CLEAR_STEP_QUEUE' }).catch(() => undefined);
+  }
 });
 
 btnApplyStep.addEventListener('click', async () => {
@@ -1043,14 +1090,23 @@ btnApplyStep.addEventListener('click', async () => {
         filled: boolean;
         saved: boolean;
         fieldsUpdated: string[];
+        overwroteExisting?: boolean;
+        existingValue?: string;
       }>(tabId, {
         type: 'FILL_STEP_STUDENT',
         instruction: current,
+        queue: marked,
+        index: stepCursor,
       });
 
       if (res.filled) {
         stepCursor += 1;
-        applyStatus.textContent = `Alumno ${stepCursor}/${marked.length} rellenado. Revisa en Séneca, pulsa Guardar y continúa con el siguiente.`;
+        applyStatus.textContent = formatStepStatusMessage(
+          stepCursor,
+          marked.length,
+          res.overwroteExisting,
+          res.existingValue,
+        );
         if (stepCursor >= marked.length) {
           maybeShowDonationPrompt();
         }
@@ -1082,27 +1138,20 @@ btnRequestAuto.addEventListener('click', () => {
   if (!currentPlan) return;
   const markedCount = getMarkedInstructions().length;
   const omittedCount = currentPlan.summary.total - markedCount;
+  const conflictCount = getMarkedConflictCount();
   const envLabel = prefs.targetMode === 'real' ? 'SÉNECA REAL' : 'Modo Prueba';
 
-  backupStatus.textContent = '';
-  batchConfirmText.textContent = `Vas a rellenar y guardar automáticamente ${markedCount} alumno(s) marcado(s) en ${envLabel} (${omittedCount} sin marcar). ¿Confirmar?`;
-  batchConfirmBox.classList.remove('hidden');
-});
+  chkOverwriteExisting.checked = false;
 
-btnDownloadBackup.addEventListener('click', () => {
-  if (!currentScan || currentScan.slots.length === 0) return;
-  const csv = buildBackupCsv(currentScan);
-  const filename = buildBackupFilename();
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(objectUrl);
-  backupStatus.textContent = `Copia local guardada (${filename}).`;
+  const conflictMessage =
+    conflictCount > 0
+      ? ` Hay ${conflictCount} alumno(s) con nota distinta que se machacarían si marcas «Sobrescribir».`
+      : currentScan?.mode === 'seneca-cuaderno'
+        ? ' En Cuaderno, si algún alumno ya tiene nota distinta, se omitirá salvo que marques «Sobrescribir».'
+        : '';
+
+  batchConfirmText.textContent = `Vas a rellenar y guardar automáticamente ${markedCount} alumno(s) marcado(s) en ${envLabel} (${omittedCount} sin marcar).${conflictMessage} ¿Confirmar?`;
+  batchConfirmBox.classList.remove('hidden');
 });
 
 btnCancelBatch.addEventListener('click', () => {
@@ -1128,9 +1177,18 @@ btnConfirmBatch.addEventListener('click', async () => {
       type: 'APPLY_GRADES',
       instructions: getAllTargetInstructions(),
       autoSave: true,
+      overwriteExisting: chkOverwriteExisting.checked,
     });
 
-    applyStatus.textContent = `Listo: ${report.filledCount} rellenados, ${report.savedCount} guardados, ${report.skippedCount} omitidos.`;
+    const extraParts: string[] = [];
+    if ((report.overwrittenCount ?? 0) > 0) {
+      extraParts.push(`${report.overwrittenCount} sobrescritos`);
+    }
+    if ((report.skippedExistingCount ?? 0) > 0) {
+      extraParts.push(`${report.skippedExistingCount} omitidos por tener nota distinta`);
+    }
+    const extraSuffix = extraParts.length > 0 ? ` (${extraParts.join(', ')})` : '';
+    applyStatus.textContent = `Listo: ${report.filledCount} rellenados, ${report.savedCount} guardados, ${report.skippedCount} omitidos${extraSuffix}.`;
     if (report.filledCount > 0) {
       maybeShowDonationPrompt();
     }
@@ -1159,6 +1217,35 @@ btnOpenFeedback.addEventListener('click', () => {
 btnFeedbackClose.addEventListener('click', () => {
   feedbackPrompt.classList.add('hidden');
 });
+
+if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage?.addListener) {
+  chrome.runtime.onMessage.addListener(
+    (message: {
+      type?: string;
+      filledCount?: number;
+      total?: number;
+      overwroteExisting?: boolean;
+      existingValue?: string;
+    }) => {
+      if (message?.type !== 'STEP_ADVANCED') return;
+      const nextCount = Number(message.filledCount ?? 0);
+      const total = Number(message.total ?? 0);
+      if (nextCount > 0 && total > 0) {
+        stepCursor = nextCount;
+        applyStatus.textContent = formatStepStatusMessage(
+          stepCursor,
+          total,
+          message.overwroteExisting,
+          message.existingValue,
+        );
+        updateButtons();
+        if (stepCursor >= total) {
+          maybeShowDonationPrompt();
+        }
+      }
+    },
+  );
+}
 
 syncPrefsToInputs();
 syncExecModeUi();

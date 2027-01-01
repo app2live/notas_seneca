@@ -533,6 +533,42 @@ td.cell-error {
   margin-bottom: 0;
 }
 
+#batch-confirm-box {
+  margin-top: 8px;
+}
+
+#batch-confirm-box .confirm-text {
+  margin: 0 0 10px 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.overwrite-toggle {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #881337;
+  margin: 0 0 10px 0;
+  cursor: pointer;
+}
+
+.overwrite-toggle input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.cell-overwrite {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+}
+
 .donation-card {
   background: #f0fdfa;
   border: 1px solid #5eead4;

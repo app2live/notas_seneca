@@ -39,6 +39,8 @@
   }
 
   function syncModalForStudent(studentId) {
+    const staleWarning = modalBackdrop.querySelector('[data-notas-seneca-warning="true"]');
+    if (staleWarning) staleWarning.remove();
     const saved = modalState.get(studentId) || {};
     criterioInputs.forEach((inp) => {
       inp.value = saved[inp.id] ?? '';
@@ -153,6 +155,12 @@
     modalState.set(studentId, snapshot);
     const badge = document.querySelector(`[data-saved-for="${studentId}"]`);
     if (badge) badge.textContent = `Guardado (${Object.values(snapshot).join(' / ')})`;
+    if (studentSelect.selectedIndex < studentSelect.options.length - 1) {
+      studentSelect.selectedIndex += 1;
+      syncModalForStudent(studentSelect.value);
+    } else {
+      modalBackdrop.classList.add('hidden');
+    }
   });
 
   document.getElementById('btn-modal-salir').addEventListener('click', () => {
