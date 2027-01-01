@@ -8,9 +8,11 @@ const scanExtensions = new Set(['.ts', '.js', '.mjs', '.html', '.css', '.json'])
 const ALLOWED_EXTERNAL_URLS = new Set<string>([
   'https://paypal.me/app2live',
   'https://ko-fi.com/app2live',
+  'https://github.com/app2live/notas_seneca',
   'https://github.com/app2live/notas_seneca/blob/main/docs/FAQ.md',
   'https://github.com/app2live/notas_seneca/issues/new/choose',
   'https://chromewebstore.google.com/detail/mfcpahgjjmdecbabomcleolhkcfhmkpb/reviews',
+  'https://seneca.juntadeandalucia.es/*',
 ]);
 
 const FORBIDDEN_PATTERNS: Array<{ name: string; regex: RegExp }> = [
@@ -98,10 +100,11 @@ function auditManifest(manifestPath: string, label: string): void {
     errors.push(`${label} — unexpected host_permissions: ${manifest.host_permissions.join(', ')}`);
   }
 
-  if (manifest.optional_host_permissions && manifest.optional_host_permissions.length > 0) {
-    errors.push(
-      `${label} — unexpected optional_host_permissions: ${manifest.optional_host_permissions.join(', ')}`,
-    );
+  const allowedOptionalHostPermissions = new Set(['https://seneca.juntadeandalucia.es/*']);
+  for (const origin of manifest.optional_host_permissions ?? []) {
+    if (!allowedOptionalHostPermissions.has(origin)) {
+      errors.push(`${label} — unexpected optional_host_permissions: ${origin}`);
+    }
   }
 
   const allowedPermissions = new Set(['sidePanel', 'activeTab', 'scripting']);

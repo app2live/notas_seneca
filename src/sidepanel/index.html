@@ -33,19 +33,39 @@
             Ver volcado en el ejemplo
           </button>
         </div>
+        <div id="demo-complete-actions" class="demo-complete-actions hidden">
+          <p class="demo-complete-label">
+            ¿Te ha parecido útil? Puedes apoyar gratis o invitar a un café:
+          </p>
+          <div class="demo-complete-buttons">
+            <button id="btn-demo-share" type="button" class="btn-secondary-sm">
+              Copiar enlace para compartir
+            </button>
+            <button id="btn-demo-feedback" type="button" class="btn-secondary-sm">
+              Comentar / valorar
+            </button>
+            <button id="btn-demo-coffee" type="button" class="btn-secondary-sm">
+              Invitar a un café
+            </button>
+          </div>
+          <p id="demo-share-status" class="muted demo-share-status hidden" role="status"></p>
+        </div>
       </section>
 
       <section id="real-mode-disclaimer" class="disclaimer hidden" role="alertdialog" aria-labelledby="disclaimer-title">
-        <h2 id="disclaimer-title">Aviso antes de activar Séneca Real</h2>
+        <h2 id="disclaimer-title">Antes de continuar en Séneca</h2>
+        <ol class="disclaimer-steps">
+          <li>Navega a <strong>Séneca</strong> y abre <strong>Evaluación</strong> o <strong>Cuaderno de clase</strong>.</li>
+          <li>Confirma cuando veas en pantalla los alumnos que quieres evaluar.</li>
+        </ol>
         <ul>
-          <li>Vas a operar sobre la pestaña real de <strong>Séneca</strong> abierta por ti.</li>
           <li>Tus archivos <strong>no salen de este ordenador ni se guardan</strong> en ningún sitio.</li>
-          <li>En modo <em>Uno a uno</em> nunca se pulsa Guardar; en <em>Todas a la vez</em> se pide confirmación previa.</li>
-          <li>La lista de ejemplo se limpiará automáticamente al confirmar.</li>
+          <li>En <em>Uno a uno</em> nunca se pulsa Guardar; en <em>Todas a la vez</em> se pide confirmación previa.</li>
+          <li>Al confirmar se limpiará la lista de ejemplo y se leerá la pestaña activa automáticamente.</li>
         </ul>
         <div class="disclaimer-actions">
           <button id="btn-cancel-real" type="button" class="btn-secondary-sm">Seguir probando</button>
-          <button id="btn-confirm-real" type="button" class="btn-danger">Activar Séneca Real</button>
+          <button id="btn-confirm-real" type="button" class="btn-danger">Confirmar y leer clase</button>
         </div>
       </section>
 
@@ -57,19 +77,28 @@
           <button id="btn-scan" type="button" class="btn-secondary-sm">↻ Actualizar</button>
         </div>
 
+        <div id="mock-warning-banner" class="disclaimer mock-warning hidden" role="alert">
+          <p class="mock-warning-text">
+            Estás viendo la <strong>página de ejemplo</strong>, no Séneca real. Navega a
+            <strong>Séneca</strong> (<code>seneca.juntadeandalucia.es</code>), abre tu clase y pulsa
+            <strong>↻ Actualizar</strong>.
+          </p>
+        </div>
+
         <div id="dom-diagnostic-box" class="diagnostic-box hidden" role="status">
           <p class="diagnostic-hint">
             No se encontraron alumnos en esta pestaña. Abre <strong>Evaluación</strong> o
             <strong>Cuaderno de clase</strong> en Séneca y pulsa <em>Actualizar</em>. Si Séneca ha
-            cambiado su pantalla, puedes copiar un informe técnico sin datos de alumnos para
-            reportarlo.
+            cambiado su pantalla, por favor
+            <a
+              id="link-report-dom-change"
+              href="https://github.com/app2live/notas_seneca/issues/new/choose"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              repórtalo aquí
+            </a>.
           </p>
-          <div class="diagnostic-actions">
-            <button id="btn-copy-diagnostic" type="button" class="btn-secondary-sm">
-              Copiar informe técnico (sin datos de alumnos)
-            </button>
-            <span id="diagnostic-status" class="muted"></span>
-          </div>
         </div>
 
         <label id="file-dropzone" class="dropzone" for="file-input">

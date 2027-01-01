@@ -3,7 +3,7 @@
 Project-specific notes for `notas_seneca` (100% local Chrome MV3 extension for transferring grades from Excel/CSV to Séneca). Inherits all global rules without overriding them.
 
 ## Architecture & Key Paths
-- **Manifest V3:** `public/manifest.json` — minimal permissions (`sidePanel`, `activeTab`, `scripting`) and CSP `connect-src 'none'` on `extension_pages`.
+- **Manifest V3:** `public/manifest.json` — minimal permissions (`sidePanel`, `activeTab`, `scripting`), optional host permission scoped strictly to `https://seneca.juntadeandalucia.es/*`, and CSP `connect-src 'none'` on `extension_pages`.
 - **Side Panel UI (Spanish):** `src/sidepanel/` (`index.html`, `main.ts`, `preferences.ts`, `styles.css`).
 - **Core logic (pure TS):** `src/core/` (`parser.ts`, `normalizer.ts`, `validator.ts`, `matcher.ts`, `backup.ts`, `types.ts`).
 - **DOM adapter:** `src/adapters/senecaDomAdapter.ts` (injected on demand; never accesses cookies or credentials).

@@ -4,6 +4,7 @@
   "version": "0.2.0",
   "description": "Asistente 100 % local y no oficial para previsualizar y volcar notas desde Excel/CSV a Séneca sin enviar datos fuera del navegador.",
   "permissions": ["sidePanel", "activeTab", "scripting"],
+  "optional_host_permissions": ["https://seneca.juntadeandalucia.es/*"],
   "action": {
     "default_title": "Abrir panel de Notas para Séneca (Local)",
     "default_icon": {

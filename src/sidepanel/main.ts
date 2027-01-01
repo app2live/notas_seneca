@@ -1,6 +1,5 @@
 import fictionalCsvRaw from '../../fixtures/alumnos_ficticios.csv?raw';
 import type {
-  AnonymousDomDiagnostic,
   DomScanResult,
   FillInstruction,
   FillReport,
@@ -23,6 +22,16 @@ let currentSheet: ParsedSheet | null = null;
 let isDemoSheetLoaded = false;
 let currentScan: DomScanResult | null = null;
 let scannedTabId: number | null = null;
+let demoTabId: number | null = (() => {
+  try {
+    const raw = sessionStorage.getItem('notas_seneca_demo_tab_id');
+    const parsed = raw ? Number.parseInt(raw, 10) : NaN;
+    return Number.isFinite(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+})();
+let ensureDemoTabPromise: Promise<void> | null = null;
 let currentPlan: DryRunPlan | null = null;
 let stepCursor = 0;
 let execMode: 'step' | 'auto' = 'step';
@@ -39,6 +48,14 @@ const btnDemoClose = document.getElementById('btn-demo-close') as HTMLButtonElem
 const btnDemoPrev = document.getElementById('btn-demo-prev') as HTMLButtonElement;
 const btnDemoNext = document.getElementById('btn-demo-next') as HTMLButtonElement;
 const btnDemoRun = document.getElementById('btn-demo-run') as HTMLButtonElement;
+const demoCompleteActions = document.getElementById('demo-complete-actions') as HTMLDivElement;
+const btnDemoShare = document.getElementById('btn-demo-share') as HTMLButtonElement;
+const btnDemoFeedback = document.getElementById('btn-demo-feedback') as HTMLButtonElement;
+const btnDemoCoffee = document.getElementById('btn-demo-coffee') as HTMLButtonElement;
+const demoShareStatus = document.getElementById('demo-share-status') as HTMLParagraphElement;
+const SHARE_MESSAGE =
+  'Notas Séneca (gratis y 100 % local, sin red): pasa calificaciones de Excel o CSV a Séneca desde tu ordenador. https://github.com/app2live/notas_seneca';
+const SENECA_ORIGIN_PATTERN = 'https://seneca.juntadeandalucia.es/*';
 const realModeDisclaimer = document.getElementById('real-mode-disclaimer') as HTMLElement;
 const btnCancelReal = document.getElementById('btn-cancel-real') as HTMLButtonElement;
 const btnConfirmReal = document.getElementById('btn-confirm-real') as HTMLButtonElement;
@@ -46,8 +63,7 @@ const btnConfirmReal = document.getElementById('btn-confirm-real') as HTMLButton
 const btnScan = document.getElementById('btn-scan') as HTMLButtonElement;
 const scanStatus = document.getElementById('scan-status') as HTMLSpanElement;
 const domDiagnosticBox = document.getElementById('dom-diagnostic-box') as HTMLDivElement;
-const btnCopyDiagnostic = document.getElementById('btn-copy-diagnostic') as HTMLButtonElement;
-const diagnosticStatus = document.getElementById('diagnostic-status') as HTMLSpanElement;
+const mockWarningBanner = document.getElementById('mock-warning-banner') as HTMLDivElement;
 
 const fileDropzone = document.getElementById('file-dropzone') as HTMLLabelElement;
 const fileInput = document.getElementById('file-input') as HTMLInputElement;
@@ -143,12 +159,18 @@ function getAllTargetInstructions(): FillInstruction[] {
     }));
 }
 
+function syncMockWarningBanner(): void {
+  const showWarning = prefs.targetMode === 'real' && Boolean(currentScan?.isMockPage);
+  mockWarningBanner.classList.toggle('hidden', !showWarning);
+}
+
 function syncModeUi(): void {
   const isDemoActive = demoStep !== 0;
   const isDummy = prefs.targetMode === 'dummy';
   btnStartDemo.classList.toggle('active', isDemoActive);
   btnModeDummy.classList.toggle('active', !isDemoActive && isDummy);
   btnModeReal.classList.toggle('active', !isDemoActive && !isDummy);
+  syncMockWarningBanner();
 }
 
 function syncExecModeUi(): void {
@@ -473,6 +495,24 @@ async function ensureContentScriptAndSend<T>(tabId: number, payload: unknown): P
   return response.data;
 }
 
+function formatTabAccessError(err: unknown): string {
+  const message = err instanceof Error ? err.message : '';
+  if (
+    message.includes('Cannot access contents of the page') ||
+    message.includes('must request permission')
+  ) {
+    return 'No hay permiso para leer esta pestaña. Abre Séneca (seneca.juntadeandalucia.es), pulsa «Confirmar y leer clase» o haz clic en el icono de la extensión sobre esa pestaña.';
+  }
+  return message || 'No se pudo leer la pestaña.';
+}
+
+function requestSenecaHostPermission(): Promise<boolean> {
+  if (typeof chrome === 'undefined' || !chrome.permissions?.request) {
+    return Promise.resolve(true);
+  }
+  return chrome.permissions.request({ origins: [SENECA_ORIGIN_PATTERN] });
+}
+
 async function scanActiveTab(opts: { silent?: boolean } = {}): Promise<void> {
   const silent = Boolean(opts.silent);
   try {
@@ -483,13 +523,13 @@ async function scanActiveTab(opts: { silent?: boolean } = {}): Promise<void> {
     const scan = await ensureContentScriptAndSend<DomScanResult>(tabId, { type: 'SCAN_DOM' });
     currentScan = scan;
     scannedTabId = tabId;
+    syncMockWarningBanner();
 
     if (scan.mode === 'unsupported' || scan.slots.length === 0) {
       scanStatus.textContent = silent
         ? 'Abre tu clase en Séneca y pulsa Actualizar.'
         : 'No se detectaron alumnos en esta pestaña.';
       if (!silent) {
-        diagnosticStatus.textContent = '';
         domDiagnosticBox.classList.remove('hidden');
       }
       currentPlan = null;
@@ -517,7 +557,7 @@ async function scanActiveTab(opts: { silent?: boolean } = {}): Promise<void> {
       scanStatus.textContent = 'Abre tu clase en Séneca y pulsa Actualizar.';
       return;
     }
-    scanStatus.textContent = err instanceof Error ? err.message : 'No se pudo leer la pestaña.';
+    scanStatus.textContent = formatTabAccessError(err);
   }
 }
 
@@ -580,46 +620,106 @@ function assertSafeToWrite(activeTabId: number): string | null {
   return null;
 }
 
+function saveDemoTabId(tabId: number | null): void {
+  demoTabId = tabId;
+  try {
+    if (tabId === null) {
+      sessionStorage.removeItem('notas_seneca_demo_tab_id');
+    } else {
+      sessionStorage.setItem('notas_seneca_demo_tab_id', String(tabId));
+    }
+  } catch {
+    // Ignore storage errors in restricted contexts.
+  }
+}
+
+async function findExistingDemoTab(demoUrl: string): Promise<number | null> {
+  if (demoTabId !== null && typeof chrome.tabs?.get === 'function') {
+    try {
+      const tab = await chrome.tabs.get(demoTabId);
+      if (tab?.id && (!tab.url || tab.url.startsWith(demoUrl))) {
+        return tab.id;
+      }
+    } catch {
+      saveDemoTabId(null);
+    }
+  }
+
+  try {
+    const tabs = await chrome.tabs.query({ url: `${demoUrl}*` });
+    const match = tabs.find((t) => t.id !== undefined);
+    if (match?.id) {
+      saveDemoTabId(match.id);
+      return match.id;
+    }
+  } catch {
+    // Ignore if URL filtering is restricted.
+  }
+
+  try {
+    const windowTabs = await chrome.tabs.query({ currentWindow: true });
+    const match = windowTabs.find((t) => t.id !== undefined && t.url?.startsWith(demoUrl));
+    if (match?.id) {
+      saveDemoTabId(match.id);
+      return match.id;
+    }
+  } catch {
+    // Ignore if window query fails.
+  }
+
+  return null;
+}
+
 async function ensureDemoTabOpenAndScan(): Promise<void> {
   if (typeof chrome === 'undefined' || !chrome.tabs?.query || !chrome.runtime?.getURL) {
     return;
   }
-  try {
-    const demoUrl = chrome.runtime.getURL('demo/mock_seneca.html');
-    const existingTabs = await chrome.tabs.query({ url: demoUrl });
-    const existing = existingTabs[0];
-
-    if (existing?.id) {
-      await chrome.tabs.update(existing.id, { active: true });
-      await scanActiveTab({ silent: true });
-      return;
-    }
-
-    const created = await chrome.tabs.create({ url: demoUrl, active: true });
-    if (!created?.id) return;
-    const createdId = created.id;
-
-    await new Promise<void>((resolveWait) => {
-      let settled = false;
-      const done = () => {
-        if (settled) return;
-        settled = true;
-        chrome.tabs.onUpdated.removeListener(onUpdated);
-        resolveWait();
-      };
-      const onUpdated = (tabId: number, info: { status?: string }) => {
-        if (tabId === createdId && info.status === 'complete') {
-          done();
-        }
-      };
-      chrome.tabs.onUpdated.addListener(onUpdated);
-      setTimeout(done, 1500);
-    });
-
-    await scanActiveTab({ silent: true });
-  } catch {
-    await scanActiveTab({ silent: true });
+  if (ensureDemoTabPromise) {
+    return ensureDemoTabPromise;
   }
+
+  ensureDemoTabPromise = (async () => {
+    try {
+      const demoUrl = chrome.runtime.getURL('demo/mock_seneca.html');
+      const existingId = await findExistingDemoTab(demoUrl);
+
+      if (existingId !== null) {
+        await chrome.tabs.update(existingId, { active: true });
+        await scanActiveTab({ silent: true });
+        return;
+      }
+
+      const created = await chrome.tabs.create({ url: demoUrl, active: true });
+      if (!created?.id) return;
+      const createdId = created.id;
+      saveDemoTabId(createdId);
+
+      await new Promise<void>((resolveWait) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          chrome.tabs.onUpdated.removeListener(onUpdated);
+          resolveWait();
+        };
+        const onUpdated = (tabId: number, info: { status?: string }) => {
+          if (tabId === createdId && info.status === 'complete') {
+            done();
+          }
+        };
+        chrome.tabs.onUpdated.addListener(onUpdated);
+        setTimeout(done, 1500);
+      });
+
+      await scanActiveTab({ silent: true });
+    } catch {
+      await scanActiveTab({ silent: true });
+    } finally {
+      ensureDemoTabPromise = null;
+    }
+  })();
+
+  return ensureDemoTabPromise;
 }
 
 function clearTourHighlights(): void {
@@ -633,6 +733,9 @@ function closeDemoTour(): void {
   demoStep = 0;
   clearTourHighlights();
   mappingDetails.open = false;
+  demoCompleteActions.classList.add('hidden');
+  demoShareStatus.classList.add('hidden');
+  demoShareStatus.textContent = '';
   demoTourCard.classList.add('hidden');
   syncModeUi();
   chkOnlyIssues.checked = false;
@@ -644,6 +747,9 @@ function closeDemoTour(): void {
 function renderDemoTourStep(step: 1 | 2 | 3 | 4): void {
   demoStep = step;
   clearTourHighlights();
+  demoCompleteActions.classList.add('hidden');
+  demoShareStatus.classList.add('hidden');
+  demoShareStatus.textContent = '';
   demoTourCard.classList.remove('hidden');
   syncModeUi();
   demoTourStep.textContent = `Demo · Paso ${step}/4`;
@@ -753,6 +859,7 @@ btnDemoRun.addEventListener('click', async () => {
     btnDemoPrev.classList.add('hidden');
     btnDemoNext.classList.add('hidden');
     btnDemoRun.classList.add('hidden');
+    demoCompleteActions.classList.remove('hidden');
   } catch (err) {
     demoTourText.textContent =
       err instanceof Error ? err.message : 'No se pudo ejecutar la demo en la pestaña de ejemplo.';
@@ -761,6 +868,27 @@ btnDemoRun.addEventListener('click', async () => {
     btnDemoRun.disabled = false;
     updateButtons();
   }
+});
+
+btnDemoShare.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(SHARE_MESSAGE);
+    demoShareStatus.textContent = 'Enlace copiado: pégalo en WhatsApp, correo o donde prefieras.';
+  } catch {
+    demoShareStatus.textContent =
+      'No se pudo copiar automáticamente. Enlace: https://github.com/app2live/notas_seneca';
+  }
+  demoShareStatus.classList.remove('hidden');
+});
+
+btnDemoFeedback.addEventListener('click', () => {
+  feedbackPrompt.classList.remove('hidden');
+  feedbackPrompt.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+btnDemoCoffee.addEventListener('click', () => {
+  donationPrompt.classList.remove('hidden');
+  donationPrompt.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
 btnModeReal.addEventListener('click', () => {
@@ -782,6 +910,20 @@ btnConfirmReal.addEventListener('click', () => {
   if (isDemoSheetLoaded) {
     clearSheetAndPlan('Séneca Real activo. Elige o arrastra tu Excel (.xlsx) o CSV.');
   }
+
+  void (async () => {
+    try {
+      const granted = await requestSenecaHostPermission();
+      if (!granted) {
+        scanStatus.textContent =
+          'Permiso denegado para leer Séneca. Vuelve a pulsar «↻ Actualizar» o abre el icono de la extensión en la pestaña de Séneca.';
+        return;
+      }
+    } catch {
+      // Fallback to scanActiveTab error reporting if permissions API fails.
+    }
+    await scanActiveTab({ silent: false });
+  })();
 });
 
 btnModeDummy.addEventListener('click', () => {
@@ -799,23 +941,21 @@ btnModeDummy.addEventListener('click', () => {
 
 btnScan.addEventListener('click', () => {
   if (!confirmResetIfMidStep()) return;
-  void scanActiveTab({ silent: false });
-});
-
-btnCopyDiagnostic.addEventListener('click', async () => {
-  try {
-    diagnosticStatus.textContent = 'Generando...';
-    const tabId = await getActiveTabId();
-    const diagnostic = await ensureContentScriptAndSend<AnonymousDomDiagnostic>(tabId, {
-      type: 'GET_DOM_DIAGNOSTIC',
-    });
-    const serialized = JSON.stringify(diagnostic, null, 2);
-    await navigator.clipboard.writeText(serialized);
-    diagnosticStatus.textContent = 'Informe técnico copiado (0 datos personales).';
-  } catch (err) {
-    diagnosticStatus.textContent =
-      err instanceof Error ? err.message : 'No se pudo copiar el informe.';
-  }
+  void (async () => {
+    if (prefs.targetMode === 'real') {
+      try {
+        const granted = await requestSenecaHostPermission();
+        if (!granted) {
+          scanStatus.textContent =
+            'Permiso denegado para leer Séneca. Concede acceso a seneca.juntadeandalucia.es para leer la clase.';
+          return;
+        }
+      } catch {
+        // Fallback to scanActiveTab error reporting if permissions API fails.
+      }
+    }
+    await scanActiveTab({ silent: false });
+  })();
 });
 
 fileInput.addEventListener('change', () => {
